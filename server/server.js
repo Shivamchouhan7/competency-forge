@@ -11,6 +11,10 @@ const port = process.env.PORT || 5000;
 app.use(cors());
 app.use(express.json());
 
+app.use('/api/auth', require('./src/routes/auth'));
+app.use('/api/me', require('./src/routes/me'));
+app.use('/api/admin', require('./src/routes/admin'));
+
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
