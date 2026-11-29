@@ -15,6 +15,7 @@ app.use('/api/auth', require('./src/routes/auth'));
 app.use('/api/me', require('./src/routes/me'));
 app.use('/api/admin', require('./src/routes/admin'));
 app.use('/api/materials', require('./src/routes/materials'));
+app.use('/api/tests', require('./src/routes/tests'));
 
 app.get('/api/health', (req, res) => {
   res.json({

@@ -9,6 +9,8 @@
     "seed:topics": "node src/seed/seedTopics.js",
     "seed:users": "node src/seed/seedUsers.js",
     "seed:questions": "node src/seed/seedQuestions.js",
+    "test:mastery": "node scripts/testMastery.js",
+    "test:flow": "node scripts/testFlow.js",
     "test:chunker": "node scripts/testChunker.js",
     "test:llm": "node scripts/testLLM.js"
   },
