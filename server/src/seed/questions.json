@@ -1,0 +1,450 @@
+[
+  {
+    "topic": "Data Collection",
+    "sectionHeading": "Types of Data and Scales of Measurement",
+    "stem": "Which scale of measurement has equal gaps between values but no true zero, so ratios are not meaningful?",
+    "options": [
+      "Nominal scale",
+      "Interval scale",
+      "Ordinal scale",
+      "Ratio scale"
+    ],
+    "correctIndex": 1,
+    "explanation": "Temperature in degrees Celsius is the standard example: equal gaps, no true zero, so 40 degrees is not twice as hot as 20 degrees.",
+    "difficulty": 1
+  },
+  {
+    "topic": "Data Collection",
+    "sectionHeading": "Types of Data and Scales of Measurement",
+    "stem": "Which measure of average is valid for every scale of measurement, including nominal data?",
+    "options": [
+      "Median",
+      "Arithmetic mean",
+      "Geometric mean",
+      "Mode"
+    ],
+    "correctIndex": 3,
+    "explanation": "The mode only needs categories to be counted. The median needs at least an ordinal scale and the mean needs at least an interval scale.",
+    "difficulty": 2
+  },
+  {
+    "topic": "Data Collection",
+    "sectionHeading": "Methods of Data Collection",
+    "stem": "What is a key advantage of computer assisted personal interviewing over paper interviewing?",
+    "options": [
+      "Validation checks can run while the interview is in progress",
+      "It guarantees a 100 percent response rate",
+      "It removes sampling error completely",
+      "It removes the need to train enumerators"
+    ],
+    "correctIndex": 0,
+    "explanation": "Electronic collection can reject impossible values, such as an age of 250 years, during the interview, and it removes the later step of keying in paper forms.",
+    "difficulty": 2
+  },
+  {
+    "topic": "Data Collection",
+    "sectionHeading": "Methods of Data Collection",
+    "stem": "For small, frequent purchases such as vegetables, which reference period gives the most accurate recall?",
+    "options": [
+      "The last 5 years",
+      "The last 7 days",
+      "The last 12 months",
+      "Since the household was formed"
+    ],
+    "correctIndex": 1,
+    "explanation": "Small frequent purchases are remembered accurately only over a short period such as seven days. Long reference periods cause recall error.",
+    "difficulty": 1
+  },
+  {
+    "topic": "Data Collection",
+    "sectionHeading": "Questionnaire Design and Pilot Testing",
+    "stem": "Why is the question 'Is the new portal fast and easy to use?' poorly designed?",
+    "options": [
+      "It is double-barrelled: it asks about two ideas in one question",
+      "It is an open question that is hard to code",
+      "It uses a rating scale with no labels",
+      "It is too short to be understood"
+    ],
+    "correctIndex": 0,
+    "explanation": "A respondent who finds the portal fast but difficult cannot answer. The question should be split into two separate questions.",
+    "difficulty": 2
+  },
+  {
+    "topic": "Data Collection",
+    "sectionHeading": "Questionnaire Design and Pilot Testing",
+    "stem": "What is the main purpose of running a pilot test before the main survey?",
+    "options": [
+      "To find misunderstood questions, interview length and skip-pattern errors",
+      "To increase the final sample size",
+      "To remove the need for supervisors in the field",
+      "To calculate the sampling fraction"
+    ],
+    "correctIndex": 0,
+    "explanation": "A pilot on a small group shows which questions are misunderstood, how long the interview takes and whether routing works, before thousands of interviews are done.",
+    "difficulty": 1
+  },
+  {
+    "topic": "Data Collection",
+    "sectionHeading": "Errors in Surveys and Response Rates",
+    "stem": "A survey selects 1,200 households. 100 turn out to be ineligible (for example demolished dwellings) and 1,000 of the rest complete the interview. What is the response rate?",
+    "options": [
+      "About 83.3 percent",
+      "About 91.7 percent",
+      "100 percent",
+      "About 90.9 percent"
+    ],
+    "correctIndex": 3,
+    "explanation": "Ineligible units are removed from the denominator: 1,000 divided by 1,100 is about 90.9 percent.",
+    "difficulty": 2
+  },
+  {
+    "topic": "Data Collection",
+    "sectionHeading": "Errors in Surveys and Response Rates",
+    "stem": "A very large survey is based on a sampling frame that leaves out newly built homes. Which statement is most accurate?",
+    "options": [
+      "Its large size removes all non-sampling error",
+      "Its bias will shrink as more households are added from the same frame",
+      "It has no sampling error at all",
+      "It will still suffer from coverage bias, which a larger sample does not remove"
+    ],
+    "correctIndex": 3,
+    "explanation": "A larger sample reduces sampling error but does nothing about non-sampling bias such as coverage error.",
+    "difficulty": 3
+  },
+  {
+    "topic": "Sampling",
+    "sectionHeading": "Population, Frame and Sample",
+    "stem": "A town has 20,000 households and 400 are sampled. What is the sampling fraction?",
+    "options": [
+      "0.5 percent",
+      "5 percent",
+      "2 percent",
+      "20 percent"
+    ],
+    "correctIndex": 2,
+    "explanation": "The sampling fraction is n divided by N, which is 400 divided by 20,000, or 2 percent.",
+    "difficulty": 1
+  },
+  {
+    "topic": "Sampling",
+    "sectionHeading": "Population, Frame and Sample",
+    "stem": "Why can the sampling error not be calculated for a convenience sample?",
+    "options": [
+      "The chance of selection of each unit is unknown",
+      "Convenience samples are always too small",
+      "Convenience samples always use stratification",
+      "Convenience samples use a complete frame"
+    ],
+    "correctIndex": 0,
+    "explanation": "Sampling error can be measured only when units have a known, non-zero chance of selection, which is true only for probability sampling.",
+    "difficulty": 2
+  },
+  {
+    "topic": "Sampling",
+    "sectionHeading": "Simple Random and Systematic Sampling",
+    "stem": "A frame has N = 1,000 units and n = 50 are chosen by systematic sampling with a random start of 7. Which unit is the third one selected?",
+    "options": [
+      "34",
+      "27",
+      "47",
+      "67"
+    ],
+    "correctIndex": 2,
+    "explanation": "The interval is 1,000 divided by 50, which is 20, so the selected units are 7, 27, 47 and so on.",
+    "difficulty": 2
+  },
+  {
+    "topic": "Sampling",
+    "sectionHeading": "Simple Random and Systematic Sampling",
+    "stem": "What is the main risk of systematic sampling?",
+    "options": [
+      "It requires every unit in the population to be visited",
+      "It always has a larger variance than a census",
+      "It can only be used for continuous variables",
+      "A regular pattern in the list that matches the interval can bias the sample"
+    ],
+    "correctIndex": 3,
+    "explanation": "If the list is periodic and the period matches the sampling interval, the same type of unit is picked each time, causing bias.",
+    "difficulty": 2
+  },
+  {
+    "topic": "Sampling",
+    "sectionHeading": "Stratified, Cluster and Multistage Sampling",
+    "stem": "A population of 10,000 households has 6,000 urban and 4,000 rural households. With a total sample of 500 and proportional allocation, how many urban households are sampled?",
+    "options": [
+      "300",
+      "250",
+      "200",
+      "350"
+    ],
+    "correctIndex": 0,
+    "explanation": "Proportional allocation gives n times N for the stratum divided by N: 500 times 6,000 divided by 10,000 is 300.",
+    "difficulty": 2
+  },
+  {
+    "topic": "Sampling",
+    "sectionHeading": "Stratified, Cluster and Multistage Sampling",
+    "stem": "A cluster design with 1,200 households has a design effect of 2. What is the effective sample size?",
+    "options": [
+      "2,400",
+      "600",
+      "1,200",
+      "300"
+    ],
+    "correctIndex": 1,
+    "explanation": "The effective sample size is the actual sample size divided by the design effect: 1,200 divided by 2 is 600.",
+    "difficulty": 2
+  },
+  {
+    "topic": "Descriptive Statistics",
+    "sectionHeading": "Measures of Central Tendency",
+    "stem": "Group A has 30 workers with an average daily wage of 400 rupees and group B has 70 workers with an average of 500 rupees. What is the overall mean wage?",
+    "options": [
+      "450 rupees",
+      "480 rupees",
+      "470 rupees",
+      "500 rupees"
+    ],
+    "correctIndex": 2,
+    "explanation": "Use the weighted mean: (30 times 400 plus 70 times 500) divided by 100 equals 470. The simple average of 450 ignores the group sizes.",
+    "difficulty": 2
+  },
+  {
+    "topic": "Descriptive Statistics",
+    "sectionHeading": "Measures of Central Tendency",
+    "stem": "Prices rise 10 percent in year one and 20 percent in year two. Compared with the simple average of 15 percent, the compound average annual growth is:",
+    "options": [
+      "Exactly 15 percent",
+      "Slightly below 15 percent, about 14.9 percent",
+      "Slightly above 15 percent, about 15.1 percent",
+      "30 percent"
+    ],
+    "correctIndex": 1,
+    "explanation": "The geometric mean factor is the square root of 1.10 times 1.20, which is about 1.149, so growth is about 14.9 percent.",
+    "difficulty": 3
+  },
+  {
+    "topic": "Descriptive Statistics",
+    "sectionHeading": "Measures of Dispersion",
+    "stem": "For ten observations the sum of squared deviations from the mean is 68. What is the sample variance?",
+    "options": [
+      "6.80",
+      "About 7.56",
+      "68.0",
+      "8.50"
+    ],
+    "correctIndex": 1,
+    "explanation": "The sample variance divides by n minus 1: 68 divided by 9 is about 7.56. Dividing by n would give the population variance of 6.8.",
+    "difficulty": 2
+  },
+  {
+    "topic": "Descriptive Statistics",
+    "sectionHeading": "Measures of Dispersion",
+    "stem": "Group X has a mean of 50 and a standard deviation of 5. Group Y has a mean of 200 and a standard deviation of 16. Which group is relatively less variable?",
+    "options": [
+      "Group X, because its standard deviation is smaller",
+      "Both are equally variable",
+      "They cannot be compared because the means differ",
+      "Group Y, because its coefficient of variation (8 percent) is lower than that of group X (10 percent)"
+    ],
+    "correctIndex": 3,
+    "explanation": "The coefficient of variation is the standard deviation divided by the mean, which allows comparison across different averages.",
+    "difficulty": 2
+  },
+  {
+    "topic": "Descriptive Statistics",
+    "sectionHeading": "Skewness, Percentiles and Presenting Data",
+    "stem": "Seven monthly incomes (in thousands of rupees) are 20, 22, 25, 28, 30, 35 and 200. Which summary best describes a typical income?",
+    "options": [
+      "The mean, about 51.4",
+      "The median, 28",
+      "The range, 180",
+      "The largest value, 200"
+    ],
+    "correctIndex": 1,
+    "explanation": "One very high income pulls the mean far above what most people earn, so the median is the more honest summary for skewed data.",
+    "difficulty": 2
+  },
+  {
+    "topic": "Descriptive Statistics",
+    "sectionHeading": "Skewness, Percentiles and Presenting Data",
+    "stem": "The first quartile is 13 and the third quartile is 17. Using the 1.5 times interquartile range rule, which value would be flagged as a possible outlier?",
+    "options": [
+      "20",
+      "22",
+      "8",
+      "24"
+    ],
+    "correctIndex": 3,
+    "explanation": "The interquartile range is 4, so the fences are 13 minus 6 which is 7, and 17 plus 6 which is 23. Only 24 lies outside 7 to 23.",
+    "difficulty": 3
+  },
+  {
+    "topic": "Probability",
+    "sectionHeading": "Basic Concepts and Rules of Probability",
+    "stem": "A fair die is rolled. Let A be 'an even number' and B be 'a number greater than 3'. What is the probability of A or B?",
+    "options": [
+      "1/2",
+      "5/6",
+      "1",
+      "2/3"
+    ],
+    "correctIndex": 3,
+    "explanation": "P(A) = 1/2, P(B) = 1/2 and P(A and B) = 1/3 (outcomes 4 and 6), so P(A or B) = 1/2 + 1/2 - 1/3 = 2/3.",
+    "difficulty": 2
+  },
+  {
+    "topic": "Probability",
+    "sectionHeading": "Basic Concepts and Rules of Probability",
+    "stem": "How many different samples of 3 villages can be chosen from 10 villages when order does not matter?",
+    "options": [
+      "30",
+      "120",
+      "720",
+      "1,000"
+    ],
+    "correctIndex": 1,
+    "explanation": "This is the number of combinations of 10 taken 3 at a time, 10! divided by (3! times 7!), which equals 120.",
+    "difficulty": 2
+  },
+  {
+    "topic": "Probability",
+    "sectionHeading": "Conditional Probability, Independence and Bayes Theorem",
+    "stem": "Of 200 households, 120 are urban and 80 are rural. 60 urban and 20 rural households have internet access. What is the probability of internet access given that a household is urban?",
+    "options": [
+      "0.30",
+      "0.40",
+      "0.50",
+      "0.75"
+    ],
+    "correctIndex": 2,
+    "explanation": "Among the 120 urban households, 60 have internet, so the probability is 60 divided by 120 equals 0.5. The value 0.75 is the probability of being urban given internet access.",
+    "difficulty": 2
+  },
+  {
+    "topic": "Probability",
+    "sectionHeading": "Conditional Probability, Independence and Bayes Theorem",
+    "stem": "3 percent of forms contain an error. An automatic check flags 95 percent of forms with errors and wrongly flags 4 percent of correct forms. What is the probability that a flagged form really contains an error?",
+    "options": [
+      "0.95",
+      "0.03",
+      "About 0.42",
+      "About 0.07"
+    ],
+    "correctIndex": 2,
+    "explanation": "P(flagged) = 0.03 times 0.95 plus 0.97 times 0.04 = 0.0673. By Bayes theorem the answer is 0.0285 divided by 0.0673, about 0.42, because errors are rare.",
+    "difficulty": 3
+  },
+  {
+    "topic": "Probability",
+    "sectionHeading": "Random Variables and Probability Distributions",
+    "stem": "60 percent of households in an area have a mobile phone. If 5 households are chosen independently, what is the probability that exactly 3 have a phone?",
+    "options": [
+      "0.3456",
+      "0.2160",
+      "0.6000",
+      "0.0720"
+    ],
+    "correctIndex": 0,
+    "explanation": "Binomial: 10 times 0.6 cubed times 0.4 squared equals 10 times 0.216 times 0.16, which is 0.3456.",
+    "difficulty": 3
+  },
+  {
+    "topic": "Probability",
+    "sectionHeading": "Random Variables and Probability Distributions",
+    "stem": "Examination scores are approximately normal with mean 60 and standard deviation 10. What is the z-score of a score of 80?",
+    "options": [
+      "1",
+      "8",
+      "2",
+      "20"
+    ],
+    "correctIndex": 2,
+    "explanation": "The z-score is (80 minus 60) divided by 10, which equals 2. About 97.7 percent of candidates score below this value.",
+    "difficulty": 1
+  },
+  {
+    "topic": "Estimation",
+    "sectionHeading": "Estimators and Their Properties",
+    "stem": "Which divisor makes the sample variance an unbiased estimator of the population variance?",
+    "options": [
+      "n",
+      "n + 1",
+      "n - 1",
+      "2n"
+    ],
+    "correctIndex": 2,
+    "explanation": "Dividing by n minus 1 corrects the tendency of the version with divisor n to underestimate the population variance.",
+    "difficulty": 2
+  },
+  {
+    "topic": "Estimation",
+    "sectionHeading": "Estimators and Their Properties",
+    "stem": "The sample standard deviation is 10. When the sample size increases from 25 to 100, the standard error of the mean changes from 2 to:",
+    "options": [
+      "1",
+      "0.5",
+      "2",
+      "4"
+    ],
+    "correctIndex": 0,
+    "explanation": "The standard error is s divided by the square root of n: 10 divided by 10 equals 1. Quadrupling the sample size only halves the standard error.",
+    "difficulty": 2
+  },
+  {
+    "topic": "Estimation",
+    "sectionHeading": "Confidence Intervals",
+    "stem": "A survey of 100 households finds a mean of 52 with a sample standard deviation of 10. What is the 95 percent confidence interval for the mean?",
+    "options": [
+      "42.20 to 61.80",
+      "49.42 to 54.58",
+      "50.04 to 53.96",
+      "51.00 to 53.00"
+    ],
+    "correctIndex": 2,
+    "explanation": "The standard error is 1, so the interval is 52 plus or minus 1.96. The interval 49.42 to 54.58 is the 99 percent interval.",
+    "difficulty": 2
+  },
+  {
+    "topic": "Estimation",
+    "sectionHeading": "Confidence Intervals",
+    "stem": "Which statement is the correct interpretation of a 95 percent confidence interval?",
+    "options": [
+      "There is a 95 percent probability that this particular interval contains the parameter",
+      "If sampling were repeated many times, about 95 percent of intervals built this way would contain the true parameter",
+      "95 percent of the sample data lie inside the interval",
+      "The parameter is 95 percent likely to equal the sample mean"
+    ],
+    "correctIndex": 1,
+    "explanation": "The 95 percent refers to the long-run behaviour of the method. A single computed interval either contains the parameter or does not.",
+    "difficulty": 3
+  },
+  {
+    "topic": "Estimation",
+    "sectionHeading": "Determining the Sample Size",
+    "stem": "To estimate a mean with 95 percent confidence, a standard deviation of 15 and a margin of error of 2, what sample size is needed?",
+    "options": [
+      "108",
+      "216",
+      "15",
+      "217"
+    ],
+    "correctIndex": 3,
+    "explanation": "n = (1.96 times 15 divided by 2) squared = 216.09, and the sample size is always rounded up, so 217.",
+    "difficulty": 3
+  },
+  {
+    "topic": "Estimation",
+    "sectionHeading": "Determining the Sample Size",
+    "stem": "When the population proportion is unknown, why is p = 0.5 used in the sample size formula for a proportion?",
+    "options": [
+      "Because p times (1 minus p) is largest at 0.5, which gives a safe, conservative sample size",
+      "Because most populations split evenly",
+      "Because it makes the margin of error disappear",
+      "Because it minimises the cost of the survey"
+    ],
+    "correctIndex": 0,
+    "explanation": "The product p times 1 minus p reaches its maximum at 0.5, so the resulting sample size is large enough for any true value of p.",
+    "difficulty": 2
+  }
+]
