@@ -8,6 +8,7 @@ If code and this file disagree, fix one of them immediately. Do not invent field
 Upload learning material (PDF) -> chunk and tag by topic -> generate MCQs with an LLM -> validate and approve
 -> learner takes a diagnostic test -> topic-wise mastery -> gap vs target -> recommend modules
 (prerequisites first) -> adaptive re-test -> before/after proof.
+The initial question bank is curated (server/src/seed/questions.json); the LLM pipeline adds more questions to the same bank.
 
 Users: `admin` (trainer) and `learner` (officer). Domain: statistics for MoSPI officers.
 
@@ -30,6 +31,8 @@ MONGO_URI=<atlas connection string>
 JWT_SECRET=<long random string>
 LLM_API_KEY=<key>
 LLM_MODEL=<model name>
+LLM_MIN_INTERVAL_MS=13000
+LLM_TAGGING_FALLBACK=false
 ```
 
 ## 4. Folder structure
@@ -39,14 +42,15 @@ competencyforge/
   SPEC.md
   server/
     server.js
+    samples/         stats.pdf
+    scripts/         testMastery testFlow testLoop testChunker generateQuestions validateQuestions
     src/
-      config/      db.js  llm.js  targets.js
-      models/      User Topic Material Chunk Question Attempt Mastery Module
-      routes/      auth materials questions tests me admin
-      services/    pdfService chunker questionGen validator mastery recommend
-      middleware/  auth.js
-      seed/        seedTopics seedUsers seedModules seedAttempts
-      scripts/     generateQuestions validateQuestions
+      config/        db.js  llm.js  targets.js
+      models/        User Topic Material Chunk Question Attempt Mastery Module
+      routes/        auth materials questions tests me admin chunks
+      services/      pdfService chunker questionGen validator mastery recommend
+      middleware/    auth.js
+      seed/          seedTopics seedUsers seedQuestions seedModules seedAttempts  questions.json
   client/
     src/ pages/ components/ api.js App.jsx
 ```
@@ -81,7 +85,9 @@ Module    { topicId: ObjectId, title: String, type: 'chunk' | 'link', chunkId: O
             url: String (if link), minutes: Number }
 ```
 
-`testId` is a string generated with `crypto.randomUUID()` when a test starts. There is no Test collection.
+`testId` is a string of the form `<phase>-<uuid>`, for example `diagnostic-3f2a...` or `retest-9b1c...`,
+built with `crypto.randomUUID()` when a test starts. The phase of an Attempt is taken from this prefix.
+A plain UUID from older data counts as `diagnostic`. There is no Test collection.
 
 ## 6. Seed data
 
@@ -103,26 +109,41 @@ Modules of type `link`: one hand-picked external resource per topic (seedModules
 ## 7. Config: targets (`src/config/targets.js`)
 
 ```js
-module.exports = {
+const TARGETS = {
   default: 0.75,
-  'field-officer': { 'Data Collection': 0.85, 'Sampling': 0.8 },   // others fall back to default
-  'analyst': { 'Estimation': 0.85, 'Probability': 0.8 }            // others fall back to default
+  'field-officer': { 'Data Collection': 0.85, 'Sampling': 0.8 },
+  'analyst': { 'Estimation': 0.85, 'Probability': 0.8 }
 };
-// target(jobRole, topicName) = TARGETS[jobRole]?.[topicName] ?? TARGETS.default
+const MASTERY_DECAY = 0.6;
+
+// target for a topic: the role override if present, else the default
+function getTarget(jobRole, topicName) {
+  const o = TARGETS[jobRole];
+  if (o && typeof o === 'object' && o[topicName] !== undefined) return o[topicName];
+  return TARGETS.default;
+}
+
+module.exports = { TARGETS, MASTERY_DECAY, getTarget };
 ```
 
 ## 8. Formulas
 
 Difficulty weight: `w(1)=1.0, w(2)=1.5, w(3)=2.0`
+Recency decay: `r = 0.6` (exported as `MASTERY_DECAY` from `src/config/targets.js`)
 
 ```
-mastery(user, topic) = sum(correct_i * w_i) / sum(w_i)    over the LAST 10 attempts in that topic
+mastery(user, topic) = sum(correct_i * w_i * r^i) / sum(w_i * r^i)
+   over the LAST 10 attempts in that topic, newest first (i = 0 is the newest attempt)
 gap(topic)           = max(0, target - mastery)
 topic never attempted -> mastery = 0
 ```
 
-Worked example (use as a unit test): three attempts with difficulties 1, 2, 3 answered correct, wrong, correct:
-`(1 + 0 + 2) / (1 + 1.5 + 2) = 3 / 4.5 = 0.667`.
+Unit tests (both must pass):
+- (a) difficulties 1, 2, 3 answered correct, wrong, correct with r = 1 gives `(1 + 0 + 2) / (1 + 1.5 + 2) = 0.667`.
+- (b) newest first, 4 correct then 2 wrong, all difficulty 2, with r = 0.6 gives about `0.913`.
+
+Why recency: a learner who fixes a weak topic in a short retest must see the gap close. Plain accuracy over
+the last 10 attempts would not allow that.
 
 Status badge: gap = 0 -> `Strong`; 0 < gap <= 0.3 -> `Needs work`; gap > 0.3 -> `Critical`.
 
@@ -154,6 +175,7 @@ Auth header for protected routes: `Authorization: Bearer <token>`.
 | `GET /api/questions?status=&topicId=` | query | `[ { ...question, chunkText } ]` |
 | `PATCH /api/questions/:id` | any of `status, stem, options, correctIndex, explanation, difficulty` | updated question |
 | `DELETE /api/questions/:id` | none | `{ deleted: true }` |
+`POST /api/materials` returns 409 { error } if a ready Material with the same fileName exists, unless `?replace=true`, which deletes that Material and its Chunks first.
 
 Validation: `options.length === 4`, `correctIndex` in 0-3, `difficulty` in 1-3, `status` in the enum.
 
@@ -165,11 +187,10 @@ Validation: `options.length === 4`, `correctIndex` in 0-3, `difficulty` in 1-3, 
 | `POST /api/tests/finish` | `{ testId }` | `{ testId, summary: [ { topicName, correct, total, mastery } ] }` |
 
 - Diagnostic: 10 approved questions, 2 per topic, random.
-- Retest: 8 approved questions, allocated in proportion to gap across weak topics (minimum 1 per weak topic).
-  Difficulty 1-2 if topic mastery < 0.4, else 2-3. Exclude questions from the learner's most recent test
-  (find it by the latest Attempt's `testId`). If a pool is empty, fall back to any approved question of that topic.
-- A duplicate answer for the same `testId + questionId` returns 400.
-- `finish` recomputes Mastery for every topic touched in that test and upserts Mastery documents.
+- Retest: 8 approved questions. Weak topics (gap > 0.05) get questions in proportion to gap, at least 1 each.
+  Exclude questions from the learner's most recent test. Leftover slots are filled from the lowest-mastery
+  topics, and if still short, repeats from the last test are allowed. Difficulty 1-2 if topic mastery < 0.4,
+  else 2-3, falling back to any difficulty. If there are no weak topics, return 400.
 
 ### Learner insights
 | Route | Response |
@@ -178,9 +199,9 @@ Validation: `options.length === 4`, `correctIndex` in 0-3, `difficulty` in 1-3, 
 | `GET /api/me/recommendations` | `[ { step, topicId, topicName, gap, reason, modules: [ { title, type, minutes, chunkId?, url? } ] } ]` |
 | `GET /api/me/progress` | `[ { topicName, diagnosticScore, latestScore, change } ]` |
 | `GET /api/me/history` | `[ { testId, phase, date, correct, total, scorePct } ]` |
-
-- `diagnosticScore` = mastery computed from the learner's FIRST diagnostic test only.
-- `latestScore` = mastery computed from the learner's MOST RECENT test only.
+| `GET /api/chunks/:id` | `{ id, heading, text, wordCount, topicName }` (any logged-in user, used by the "Read module" modal) |
+- `diagnosticScore` = plain weighted accuracy (r = 1) of the learner's FIRST diagnostic test that includes the topic.
+- `latestScore` = plain weighted accuracy (r = 1) of the learner's MOST RECENT test that includes the topic.
 - `reason` example: `"Weak in Sampling; required before Estimation"`.
 
 ### Admin analytics
@@ -191,9 +212,15 @@ Validation: `options.length === 4`, `correctIndex` in 0-3, `difficulty` in 1-3, 
 
 ## 10. LLM usage
 
-Helper `callLLMJson(system, user)` in `src/config/llm.js`: calls the LLM with JSON output mode, strips markdown
-fences, `JSON.parse`, retries up to 2 times on invalid JSON, then throws. Process chunks sequentially with a
-1 second delay.
+Helper `callLLMJson(system, user)` in `src/config/llm.js`: JSON output mode, strips markdown fences, JSON.parse.
+Retries up to 2 times on invalid JSON or HTTP 5xx. It NEVER retries HTTP 429: it throws immediately with the
+status and the first 300 characters of the body. Calls are at least LLM_MIN_INTERVAL_MS apart (default 13000).
+The API key is read only from process.env and sent only in the x-goog-api-key header. Never log it.
+
+Call budget (the free tier is small): at most 2 calls per chunk. One generation call returning 4 questions,
+and one validation call that checks all of that chunk's questions together. Topic tagging uses the Chapter
+heading with no LLM call; the LLM tagger runs only when LLM_TAGGING_FALLBACK=true. Scripts are resumable:
+skip chunks that already have questions or validated results, and stop cleanly on a 429.
 
 **Topic tagging**
 ```
@@ -208,7 +235,7 @@ USER:   Topics: ["Data Collection","Sampling","Descriptive Statistics","Probabil
 SYSTEM: You write exam questions for government statistics officers. Use ONLY the given text.
         Never use outside facts. Reply with JSON only.
 USER:   Text: <chunk text>
-        Write 3 multiple-choice questions testing understanding, not word recall.
+        Write 4 multiple-choice questions testing understanding, not word recall.
         Rules: exactly 4 options; exactly 1 correct; distractors plausible and based on common
         misconceptions; no "all of the above"; difficulty 1 easy, 2 medium, 3 hard.
         Return: {"questions":[{"stem":"","options":["","","",""],"correctIndex":0,
@@ -219,11 +246,10 @@ USER:   Text: <chunk text>
 ```
 SYSTEM: Answer using ONLY the passage. Reply with JSON only.
 USER:   Passage: <chunk text>
-        Question: <stem>
-        Options: 0) ... 1) ... 2) ... 3) ...
-        Return: {"answerIndex": <0-3>, "supported": true|false}
+        Questions: [{"index":0,"stem":"...","options":["...","...","...","..."]}, ...]
+        Return: {"answers":[{"index":0,"answerIndex":0,"supported":true}]}
 ```
-If `answerIndex === correctIndex` and `supported` is true, set status `approved`, otherwise `flagged`.
+For each answer: if `answerIndex === correctIndex` and `supported` is true, set that question to `approved`, otherwise `flagged`.
 
 Chunking: about 400-600 words, prefer breaking at heading-like lines (short, no final period), never mid-sentence,
 merge tiny leftovers into the previous chunk. If heading detection fails, split every 500 words at a sentence end.
@@ -244,9 +270,10 @@ merge tiny leftovers into the previous chunk. If heading detection fails, split 
 
 ## 12. Priority tiers (build order)
 
-1. **Tier 1 (core loop):** auth, upload, chunking, tagging, generation, review queue, diagnostic test,
+1. **Tier 1 (core loop):** auth, PDF upload and chunking, curated question bank (seeded), diagnostic test,
    mastery and gap, recommendations, retest, before/after.
-2. **Tier 2:** validation pass, learner dashboard, admin dashboard, per-role targets, seeded demo attempts.
+2. **Tier 2:** LLM generation and validation pipeline, review queue, learner dashboard, admin dashboard,
+   per-role targets, seeded demo attempts.
 3. **Tier 3:** DOCX/PPTX upload, taxonomy editor, wrong-answer insight, embeddings.
 
 Do not start a tier until the previous one is tested and committed.
@@ -257,7 +284,7 @@ Do not start a tier until the previous one is tested and committed.
 2. Uploading the demo PDF creates chunks and every chunk has a topic; each of the 5 topics has at least 1 chunk.
 3. At least 30 approved questions exist, at least 6 per topic, all read by a human.
 4. `/api/tests/start` never includes `correctIndex` or `explanation`.
-5. Mastery unit test from Section 8 returns 0.667.
+5. Both mastery unit tests from Section 8 pass (0.667 and about 0.913).
 6. After failing Sampling on purpose, `/api/me/recommendations` lists Sampling before Estimation.
 7. A retest draws more questions from weak topics than from strong ones.
 8. After answering Sampling correctly in the retest, `/api/me/progress` shows a positive `change` for Sampling.
@@ -270,3 +297,5 @@ Do not start a tier until the previous one is tested and committed.
 - Work only on the task in the current prompt. Do not touch unrelated files.
 - After coding, start the server and test every new endpoint with curl, and show the output.
 - If something in this spec is ambiguous or conflicting, ask before guessing.
+- Never write the API key literally in any command, file or log. Do not call the LLM unless the task says so.
+- Do not create new collections or models that are not in Section 5.
