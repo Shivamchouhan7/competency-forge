@@ -16,6 +16,7 @@ app.use('/api/me', require('./src/routes/me'));
 app.use('/api/admin', require('./src/routes/admin'));
 app.use('/api/materials', require('./src/routes/materials'));
 app.use('/api/tests', require('./src/routes/tests'));
+app.use('/api/questions', require('./src/routes/questions'));
 app.use('/api/chunks', require('./src/routes/chunks'));
 
 app.get('/api/health', (req, res) => {

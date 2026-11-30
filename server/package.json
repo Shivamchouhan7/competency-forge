@@ -14,7 +14,11 @@
     "test:flow": "node scripts/testFlow.js",
     "test:loop": "node scripts/testLoop.js",
     "test:chunker": "node scripts/testChunker.js",
-    "test:llm": "node scripts/testLLM.js"
+    "test:llm": "node scripts/testLLM.js",
+    "generate:questions": "node scripts/generateQuestions.js",
+    "test:questions": "node scripts/testQuestionsApi.js",
+    "seed:attempts": "node src/seed/seedAttempts.js",
+    "test:admin": "node scripts/testAdmin.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

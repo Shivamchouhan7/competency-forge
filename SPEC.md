@@ -241,6 +241,9 @@ USER:   Text: <chunk text>
         Return: {"questions":[{"stem":"","options":["","","",""],"correctIndex":0,
                  "explanation":"","difficulty":2}]}
 ```
+Each question must stand alone: never write "the text", "the passage", "the rules provided", "as described" or
+"according to". Every answer option must use terms or concepts that appear in the passage. Write the explanation
+without referring to "the text".
 
 **Validation** (give the model the chunk, stem and options, but NOT the correct answer)
 ```

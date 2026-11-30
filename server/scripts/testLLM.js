@@ -10,9 +10,10 @@ async function testLLM() {
       'Return {"ok": true, "topic": "Sampling"}'
     );
     console.log(result);
+    process.exit(0);
   } catch (error) {
     console.error('testLLM failed:', error.message);
-    process.exitCode = 1;
+    process.exit(1);
   }
 }
 

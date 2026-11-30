@@ -1,15 +1,11 @@
 const dns = require('dns');
 
-// Prefer IPv4 DNS resolution to avoid slow IPv6 fallback on Windows
 if (dns.setDefaultResultOrder) {
   dns.setDefaultResultOrder('ipv4first');
 }
 
-/**
- * Strips markdown code fences (e.g. ```json ... ```) from text if present.
- * @param {string} text
- * @returns {string}
- */
+let lastRequestStartedAt = 0;
+
 function stripMarkdownFences(text) {
   if (typeof text !== 'string') return '';
   const trimmed = text.trim();
@@ -17,15 +13,25 @@ function stripMarkdownFences(text) {
   return match ? match[1].trim() : trimmed;
 }
 
-/**
- * Calls the LLM provider (Google Gemini) in JSON output mode and parses the result.
- * Retries up to 2 times on invalid JSON or HTTP 429/5xx with a 2-second delay.
- * Never logs the API key or puts it in the URL query string.
- *
- * @param {string} system - System prompt / instruction
- * @param {string} user - User prompt text
- * @returns {Promise<any>} Parsed JSON response
- */
+function createRequestError(status, body, apiKey) {
+  const safeBody = String(body || '').split(apiKey).join('[redacted]').slice(0, 300);
+  const error = new Error(`HTTP ${status}: ${safeBody}`);
+  error.status = status;
+  return error;
+}
+
+async function waitForRequestInterval() {
+  const intervalMs = Number(process.env.LLM_MIN_INTERVAL_MS || 13000);
+  if (lastRequestStartedAt === 0 || !Number.isFinite(intervalMs) || intervalMs <= 0) {
+    return;
+  }
+
+  const remainingMs = intervalMs - (Date.now() - lastRequestStartedAt);
+  if (remainingMs > 0) {
+    await new Promise((resolve) => setTimeout(resolve, remainingMs));
+  }
+}
+
 async function callLLMJson(system, user) {
   const apiKey = process.env.LLM_API_KEY;
   const model = process.env.LLM_MODEL || 'gemini-3.8-flash';
@@ -34,101 +40,105 @@ async function callLLMJson(system, user) {
     throw new Error('LLM_API_KEY is not configured in environment variables');
   }
 
-  // Normalize model name (remove leading 'models/' prefix if present)
   const normalizedModel = model.startsWith('models/') ? model.slice(7) : model;
-  // Send API key ONLY in x-goog-api-key header, never in URL query string
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(normalizedModel)}:generateContent`;
-
-  // Construct request payload with JSON response mode
   const payload = {
-    contents: [
-      {
-        role: 'user',
-        parts: [{ text: user }]
-      }
-    ],
-    generationConfig: {
-      responseMimeType: 'application/json'
-    }
+    contents: [{ role: 'user', parts: [{ text: user }] }],
+    generationConfig: { responseMimeType: 'application/json' }
   };
 
-  // Attach system instruction if provided
   if (system && typeof system === 'string' && system.trim()) {
-    payload.system_instruction = {
-      parts: [{ text: system.trim() }]
-    };
+    payload.system_instruction = { parts: [{ text: system.trim() }] };
   }
 
   const maxRetries = 2;
-  const retryDelayMs = 2000;
-  let lastStatus = 0;
+  const retryDelayMs = 5000;
+  let lastStatus = 'unknown';
   let lastBodyText = '';
 
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    await waitForRequestInterval();
+    const startedAt = Date.now();
+    lastRequestStartedAt = startedAt;
+
     try {
-      const res = await fetch(endpoint, {
+      const response = await fetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-goog-api-key': apiKey
         },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(30000)
       });
 
-      lastStatus = res.status;
-      lastBodyText = await res.text();
+      lastStatus = response.status;
+      lastBodyText = await response.text();
+      console.log(`LLM attempt ${attempt + 1}: HTTP ${response.status}, ${Date.now() - startedAt} ms`);
 
-      // Retry on HTTP 429 (rate limit/quota) or 5xx (server errors)
-      if (res.status === 429 || (res.status >= 500 && res.status < 600)) {
+      if (response.status === 429) {
+        throw createRequestError(response.status, lastBodyText, apiKey);
+      }
+
+      if (response.status >= 500 && response.status < 600) {
         if (attempt < maxRetries) {
           await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
           continue;
         }
-        throw new Error(`HTTP ${lastStatus}: ${lastBodyText.slice(0, 200)}`);
+        throw createRequestError(response.status, lastBodyText, apiKey);
       }
 
-      // Non-retryable HTTP client errors
-      if (!res.ok) {
-        throw new Error(`HTTP ${lastStatus}: ${lastBodyText.slice(0, 200)}`);
+      if (!response.ok) {
+        throw createRequestError(response.status, lastBodyText, apiKey);
       }
 
-      // Parse text content from Gemini candidates
-      const data = JSON.parse(lastBodyText);
-      const candidates = data.candidates || [];
-      const parts = (candidates[0] && candidates[0].content && candidates[0].content.parts) || [];
-      const rawText = parts.map((p) => p.text || '').join('').trim();
-
-      // Strip markdown code fences if present
-      const cleaned = stripMarkdownFences(rawText);
-
+      let envelope;
+      let parsedResult;
       try {
-        return JSON.parse(cleaned);
-      } catch (parseError) {
-        // Invalid JSON: retry up to 2 times
+        envelope = JSON.parse(lastBodyText);
+        const parts = envelope.candidates?.[0]?.content?.parts || [];
+        const rawText = parts.map((part) => part.text || '').join('').trim();
+        parsedResult = JSON.parse(stripMarkdownFences(rawText));
+      } catch {
         if (attempt < maxRetries) {
           await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
           continue;
         }
-        throw new Error(`HTTP ${lastStatus}: ${lastBodyText.slice(0, 200)}`);
-      }
-    } catch (err) {
-      // Rethrow already formatted errors
-      if (err.message && err.message.startsWith('HTTP ')) {
-        throw err;
+        throw createRequestError(response.status, lastBodyText, apiKey);
       }
 
-      // Retry network exceptions if attempts remain
-      if (attempt < maxRetries) {
-        await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
-        continue;
+      return parsedResult;
+    } catch (error) {
+      if (error.status === 429 || (typeof error.status === 'number' && error.status < 500)) {
+        throw error;
       }
 
-      throw new Error(`HTTP ${lastStatus || 500}: ${lastBodyText ? lastBodyText.slice(0, 200) : err.message.slice(0, 200)}`);
+      const isTimeout = error.name === 'TimeoutError' || error.name === 'AbortError';
+      if (isTimeout) {
+        lastStatus = 'timeout';
+        console.log(`LLM attempt ${attempt + 1}: timeout, ${Date.now() - startedAt} ms`);
+        if (attempt < maxRetries) {
+          await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+          continue;
+        }
+        throw new Error(`HTTP timeout: ${lastBodyText.split(apiKey).join('[redacted]').slice(0, 300)}`);
+      }
+
+      if (error.status && error.status >= 500) {
+        throw error;
+      }
+
+      if (error.message && error.message.startsWith('HTTP ')) {
+        throw error;
+      }
+
+      console.log(`LLM attempt ${attempt + 1}: network error, ${Date.now() - startedAt} ms`);
+      const errorText = String(lastBodyText || error.message).split(apiKey).join('[redacted]').slice(0, 300);
+      throw new Error(`HTTP ${lastStatus}: ${errorText}`);
     }
   }
 
-  throw new Error(`HTTP ${lastStatus}: ${lastBodyText.slice(0, 200)}`);
+  throw createRequestError(lastStatus, lastBodyText, apiKey);
 }
 
-module.exports = { callLLMJson };
-module.exports.callLLMJson = callLLMJson;
+module.exports = { callLLMJson, stripMarkdownFences };
