@@ -8,6 +8,7 @@ const jobRoles = [
   { value: 'analyst', label: 'Analyst' },
   { value: 'default', label: 'Default' }
 ];
+const DEFAULT_JOB_ROLE = 'field-officer';
 
 export default function AdminLearners() {
   const [learners, setLearners] = useState(null);
@@ -16,12 +17,13 @@ export default function AdminLearners() {
   const [loadError, setLoadError] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [jobRole, setJobRole] = useState('field-officer');
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
   const [account, setAccount] = useState(null);
   const [copyMessage, setCopyMessage] = useState('');
   const [copyError, setCopyError] = useState('');
+  const [deletingLearnerId, setDeletingLearnerId] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -50,14 +52,17 @@ export default function AdminLearners() {
     setCopyMessage('');
     setCopyError('');
     try {
-      const { data } = await api.post('/admin/users', { name, email, jobRole });
+      const { data } = await api.post('/admin/users', {
+        name,
+        email,
+        jobRole: DEFAULT_JOB_ROLE
+      });
       if (typeof data?.temporaryPassword !== 'string' || !data.id) {
         throw new Error('The account was created, but the temporary password was not returned.');
       }
       setAccount(data);
       setName('');
       setEmail('');
-      setJobRole('field-officer');
       setReload((value) => value + 1);
     } catch (requestError) {
       setCreateError(getErrorMessage(requestError));
@@ -74,6 +79,25 @@ export default function AdminLearners() {
       setCopyMessage('Copied. Save it now; it will not be shown again.');
     } catch {
       setCopyError('Could not access the clipboard. Select and copy the password manually.');
+    }
+  }
+
+  async function deleteLearner(learner) {
+    const confirmed = window.confirm(
+      `Permanently delete ${learner.name} and their account, test history, and progress? This cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    setDeletingLearnerId(learner.id);
+    setDeleteError('');
+    try {
+      await api.delete(`/admin/users/${learner.id}`);
+      if (account?.id === learner.id) setAccount(null);
+      setReload((value) => value + 1);
+    } catch (requestError) {
+      setDeleteError(getErrorMessage(requestError));
+    } finally {
+      setDeletingLearnerId(null);
     }
   }
 
@@ -112,18 +136,6 @@ export default function AdminLearners() {
                 autoComplete="email"
                 className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-brand focus:ring-4 focus:ring-emerald-100"
               />
-            </label>
-            <label className="block">
-              <span className="mb-2 block text-sm font-bold text-slate-700">Job role</span>
-              <select
-                value={jobRole}
-                onChange={(event) => setJobRole(event.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none transition focus:border-brand focus:ring-4 focus:ring-emerald-100"
-              >
-                {jobRoles.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
-                ))}
-              </select>
             </label>
             {createError && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{createError}</p>}
             <button
@@ -165,6 +177,7 @@ export default function AdminLearners() {
             <h2 className="text-lg font-extrabold">Your learners</h2>
             <p className="mt-1 text-sm text-slate-500">Learners assigned to your coordinator account.</p>
           </div>
+          {deleteError && <p role="alert" className="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{deleteError}</p>}
           {loading ? (
             <LoadingState label="Loading your learners…" />
           ) : loadError ? (
@@ -177,9 +190,20 @@ export default function AdminLearners() {
                     <div>
                       <h3 className="font-extrabold">{learner.name}</h3>
                     </div>
-                    <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">
-                      {jobRoles.find((role) => role.value === learner.jobRole)?.label || learner.jobRole}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">
+                        {jobRoles.find((role) => role.value === learner.jobRole)?.label || learner.jobRole}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${learner.name}`}
+                        disabled={deletingLearnerId !== null}
+                        onClick={() => deleteLearner(learner)}
+                        className="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {deletingLearnerId === learner.id ? 'Deleting…' : 'Delete'}
+                      </button>
+                    </div>
                   </div>
                   <div className="mt-4 grid gap-2 sm:grid-cols-2">
                     {(learner.masterySummary || []).map((topic) => (

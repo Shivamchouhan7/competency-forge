@@ -10,6 +10,12 @@ const { chunkText } = require('../services/chunker');
 const { assignTopic } = require('../services/topicAssigner');
 const Material = require('../models/Material');
 const Chunk = require('../models/Chunk');
+const {
+  DEFAULT_CHUNK_LIMIT,
+  generateForChunk,
+  getCandidateChunks,
+  getExistingStems
+} = require('../services/questionGenerator');
 const Topic = require('../models/Topic');
 const mongoose = require('mongoose');
 
@@ -26,6 +32,64 @@ const upload = multer({
     } else {
       cb(new Error('Only PDF files are allowed'));
     }
+  }
+});
+
+router.post('/:id/generate', verifyToken, requireRole('admin'), async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    return res.status(400).json({ error: 'Invalid material id' });
+  }
+
+  const summary = {
+    chunksCompleted: 0,
+    generated: 0,
+    validated: 0,
+    drafts: 0,
+    flagged: 0,
+    limit: DEFAULT_CHUNK_LIMIT,
+    chunks: []
+  };
+
+  try {
+    const material = await Material.findById(req.params.id).select('_id status').lean();
+    if (!material) return res.status(404).json({ error: 'Material not found' });
+    if (material.status !== 'ready') {
+      return res.status(409).json({ error: 'Material is not ready for question generation' });
+    }
+
+    const chunks = await getCandidateChunks(DEFAULT_CHUNK_LIMIT, material._id);
+    if (!chunks.length) {
+      return res.json({
+        ...summary,
+        message: 'No eligible assigned chunks remain for this material.'
+      });
+    }
+
+    const existingStems = await getExistingStems();
+    for (const chunk of chunks) {
+      try {
+        const counts = await generateForChunk(chunk, existingStems);
+        summary.chunksCompleted += 1;
+        summary.generated += counts.generated;
+        summary.validated += counts.validated;
+        summary.drafts += counts.drafts;
+        summary.flagged += counts.flagged;
+        summary.chunks.push({ heading: chunk.heading, ...counts });
+      } catch (error) {
+        if (error.status === 429) {
+          return res.status(429).json({ error: error.message, ...summary });
+        }
+        throw error;
+      }
+    }
+
+    return res.json(summary);
+  } catch (error) {
+    console.error('Material question generation failed:', error);
+    return res.status(500).json({
+      error: error.message || 'Question generation failed',
+      ...summary
+    });
   }
 });
 

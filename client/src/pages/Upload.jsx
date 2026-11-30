@@ -8,6 +8,9 @@ export default function Upload() {
   const [error, setError] = useState('');
   const [conflict, setConflict] = useState('');
   const [material, setMaterial] = useState(null);
+  const [generatingQuestions, setGeneratingQuestions] = useState(false);
+  const [generationError, setGenerationError] = useState('');
+  const [generationResult, setGenerationResult] = useState(null);
 
   async function uploadFile(replace = false) {
     if (!file) {
@@ -29,6 +32,8 @@ export default function Upload() {
     setError('');
     setConflict('');
     setMaterial(null);
+    setGenerationError('');
+    setGenerationResult(null);
     try {
       const { data } = await api.post(`/materials${replace ? '?replace=true' : ''}`, body);
       setMaterial(data);
@@ -40,6 +45,26 @@ export default function Upload() {
       }
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function generateQuestions() {
+    if (!material?.materialId) return;
+
+    setGeneratingQuestions(true);
+    setGenerationError('');
+    setGenerationResult(null);
+    try {
+      const { data } = await api.post(`/materials/${material.materialId}/generate`);
+      setGenerationResult(data);
+    } catch (requestError) {
+      const responseData = requestError.response?.data;
+      if (typeof responseData?.chunksCompleted === 'number') {
+        setGenerationResult(responseData);
+      }
+      setGenerationError(getErrorMessage(requestError));
+    } finally {
+      setGeneratingQuestions(false);
     }
   }
 
@@ -62,10 +87,14 @@ export default function Upload() {
                 type="file"
                 accept="application/pdf,.pdf"
                 className="sr-only"
+                disabled={uploading || generatingQuestions}
                 onChange={(event) => {
                   setFile(event.target.files?.[0] || null);
                   setError('');
                   setConflict('');
+                  setMaterial(null);
+                  setGenerationError('');
+                  setGenerationResult(null);
                 }}
               />
               <span className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-white text-lg shadow-sm">PDF</span>
@@ -78,7 +107,7 @@ export default function Upload() {
                 <p>{conflict}</p>
                 <button
                   type="button"
-                  disabled={uploading}
+                  disabled={uploading || generatingQuestions}
                   onClick={() => uploadFile(true)}
                   className="mt-3 rounded-lg bg-amber-800 px-4 py-2 text-xs font-extrabold text-white hover:bg-amber-900"
                 >
@@ -86,7 +115,7 @@ export default function Upload() {
                 </button>
               </div>
             )}
-            <button disabled={uploading} className="w-full rounded-xl bg-brand px-4 py-3.5 text-sm font-extrabold text-white hover:bg-emerald-800">
+            <button disabled={uploading || generatingQuestions} className="w-full rounded-xl bg-brand px-4 py-3.5 text-sm font-extrabold text-white hover:bg-emerald-800">
               {uploading ? 'Uploading and processing…' : 'Upload and process PDF'}
             </button>
           </form>
@@ -118,15 +147,40 @@ export default function Upload() {
                   </tbody>
                 </table>
               </div>
+              <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <p className="text-sm leading-6 text-slate-600">
+                  Uses LLM quota and processes up to 3 eligible chunks from this PDF per click.
+                  Generated questions are saved as drafts or flagged for review; learners cannot
+                  see them until they are approved.
+                </p>
+                <button
+                  type="button"
+                  disabled={generatingQuestions || uploading || material.chunkCount === 0}
+                  onClick={generateQuestions}
+                  className="mt-3 rounded-lg bg-brand px-4 py-2.5 text-sm font-extrabold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {generatingQuestions ? 'Generating questions…' : 'Generate questions'}
+                </button>
+                {generationError && (
+                  <p role="alert" className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
+                    {generationError}
+                  </p>
+                )}
+                {generationResult && (
+                  <div role="status" className="mt-3 rounded-lg bg-white px-3 py-2 text-sm text-slate-700">
+                    {generationResult.message || `Processed ${generationResult.chunksCompleted} chunk(s).`}
+                    <p className="mt-1 text-slate-600">
+                      Generated: {generationResult.generated || 0} · Drafts: {generationResult.drafts || 0} · Flagged: {generationResult.flagged || 0}
+                    </p>
+                  </div>
+                )}
+              </div>
             </>
           ) : (
             <div className="mt-6 rounded-xl bg-slate-50 p-5 text-sm leading-6 text-slate-500">
               Your chunk counts will appear here after upload.
             </div>
           )}
-          <p className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm font-semibold text-slate-600">
-            Question generation runs from the command line (LLM quota)
-          </p>
         </section>
       </div>
     </div>

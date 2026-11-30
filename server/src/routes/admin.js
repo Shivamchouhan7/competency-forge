@@ -92,6 +92,52 @@ router.post('/users', verifyToken, requireRole('admin'), async (req, res) => {
   }
 });
 
+router.delete('/users/:id', verifyToken, requireRole('admin'), async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    return res.status(400).json({ error: 'Invalid learner id' });
+  }
+
+  let session;
+  try {
+    session = await mongoose.startSession();
+    await session.withTransaction(async () => {
+      const learner = await User.findOne({
+        _id: req.params.id,
+        role: 'learner',
+        coordinatorId: req.user.id
+      })
+        .select('_id')
+        .session(session)
+        .lean();
+
+      if (!learner) {
+        const error = new Error('Learner not found');
+        error.status = 404;
+        throw error;
+      }
+
+      await Attempt.deleteMany({ userId: learner._id }).session(session);
+      await Mastery.deleteMany({ userId: learner._id }).session(session);
+      const deletion = await User.deleteOne({ _id: learner._id }).session(session);
+      if (deletion.deletedCount !== 1) {
+        const error = new Error('Learner not found');
+        error.status = 404;
+        throw error;
+      }
+    });
+
+    return res.json({ deleted: true });
+  } catch (error) {
+    if (error.status === 404) {
+      return res.status(404).json({ error: error.message });
+    }
+    console.error('Admin learner deletion failed:', error);
+    return res.status(500).json({ error: 'Failed to delete learner' });
+  } finally {
+    if (session) await session.endSession();
+  }
+});
+
 router.get('/cohort', verifyToken, requireRole('admin'), async (req, res) => {
   try {
     const [topics, learners] = await Promise.all([

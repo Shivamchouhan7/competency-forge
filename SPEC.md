@@ -198,7 +198,7 @@ Auth header for protected routes: `Authorization: Bearer <token>`.
 | `GET /api/materials/:id/chunks` | none | `[ { id, heading, wordCount, topicName, status } ]` | [planned] |
 | `PATCH /api/chunks/:id` | `{ topicId }` | updated chunk, 404 if missing | [planned] |
 | `GET /api/chunks/:id` | none (any logged-in user) | `{ id, heading, text, wordCount, topicName }` | [done] |
-| `POST /api/materials/:id/generate` | `--limit N` on the command line, not via HTTP | runs `generate:questions` | [done] as a CLI step only |
+| `POST /api/materials/:id/generate` | Admin; material id in path | Generates from up to 3 eligible assigned chunks belonging to that ready material. Returns `{ chunksCompleted, generated, validated, drafts, flagged, limit, chunks: [{ heading, generated, validated, drafts, flagged }] }`. HTTP 429 may include partial counts | [done] |
 
 ### Questions (admin)
 | Route | Request | Response | Status |
@@ -233,9 +233,10 @@ Auth header for protected routes: `Authorization: Bearer <token>`.
 ### Admin analytics and learners
 | Route | Response | Status |
 |---|---|---|
-| `GET /api/admin/cohort` | `[ { topicName, averageMastery, averageTarget, averageGap, learnersBelowTarget, learnersAttempted } ]`. Averages use only the logged-in admin's learners (`coordinatorId`) and role `learner`. Untouched topics return zeros | [done] for all learners. [planned] scoped to coordinator |
+| `GET /api/admin/cohort` | `[ { topicName, averageMastery, averageTarget, averageGap, learnersBelowTarget, learnersAttempted } ]`. Averages use only the logged-in admin's learners (`coordinatorId`) and role `learner`. Untouched topics return zeros | [done] |
 | `GET /api/admin/question-stats` | `[ { questionId, stem, topicName, attempts, accuracy, avgTimeMs, mostChosenWrongIndex } ]`. Global, since the bank is shared | [done] |
-| `GET /api/admin/learners` | `[ { id, name, jobRole, masterySummary } ]` for the admin's own learners only | [planned] |
+| `GET /api/admin/learners` | `[ { id, name, jobRole, masterySummary } ]` for the admin's own learners only | [done] |
+| `DELETE /api/admin/users/:id` | Admin may permanently delete only their own learner. Deletes the learner, their attempts, and mastery records. Returns `{ deleted: true }`; returns 404 if the learner is missing or belongs to another admin | [done] |
 
 ### Personal materials and practice (learner, own content only)
 | Route | Request | Response | Status |
@@ -264,7 +265,7 @@ Helper `callLLMJson(system, user)` in `src/config/llm.js`: JSON output mode, str
 - The API key is read only from process.env and sent only in the `x-goog-api-key` header. Never logged.
 - Model is set only by `LLM_MODEL` in `.env`. No model name appears in code.
 
-**Shared question pipeline (CLI only):** `npm run generate:questions -- --limit N`. Round-robin across topics. Skips chunks that already have `draft` or `flagged` questions. Per chunk: one generation call (4 questions) and one validation call. Validated questions are saved as `draft`, and failed ones as `flagged`. An admin moves them to `approved` in the Review Queue. Nothing generated reaches learners until it is approved. The script is resumable and stops cleanly on 429.
+**Shared question pipeline:** The CLI command `npm run generate:questions -- --limit N` selects chunks round-robin across topics. The admin Upload page can also generate from the just-uploaded material through `POST /api/materials/:id/generate`, up to 3 eligible chunks per click. Both paths skip chunks that already have `draft` or `flagged` questions and use one generation call plus one validation call per chunk. Validated questions are saved as `draft`, and failed ones as `flagged`. An admin moves them to `approved` in the Review Queue. Nothing generated reaches learners until it is approved. The CLI stops cleanly on 429; the HTTP action returns 429 with any partial counts.
 
 **Personal pipeline (planned):** the same two calls, capped at 2 chunks per request and one request per material per learner per 24 hours. Output is saved as `approved` with `scope: 'personal'`, which is visible only to its owner.
 
@@ -297,7 +298,7 @@ For each answer: if `answerIndex === correctIndex` and `supported` is true, the 
 | Page | Role | Content | Status |
 |---|---|---|---|
 | Login | public | Email/password, demo fill buttons, redirect by role | [done] |
-| Upload | admin | PDF upload, chunks-per-topic table, 409 message with "Replace existing", unassigned list, note that generation runs from the command line | [done], unassigned list [planned] |
+| Upload | admin | PDF upload, chunks-per-topic table, 409 message with "Replace existing", unassigned list, Generate questions action for this PDF (up to 3 eligible chunks per click), generation counts and LLM quota notice | [done], unassigned list [planned] |
 | ReviewQueue | admin | Tabs draft/flagged/approved/rejected; Approve, Reject, inline Edit; collapsible source chunk | [done] |
 | AdminDashboard | admin | Cohort bar chart (mastery vs target), "Biggest cohort gaps" sorted by averageGap, sortable question stats table with accuracy under 30% highlighted | [done] |
 | AdminLearners | admin | List of the admin's own learners | [planned] |

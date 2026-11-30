@@ -36,7 +36,7 @@ const ROLE_META = {
 };
 
 function formatJobRole(jobRole) {
-  if (!jobRole || jobRole === 'default') return 'Standard';
+  if (!jobRole || jobRole === 'default') return 'Student';
   return jobRole
     .split(/[-_\s]+/)
     .filter(Boolean)

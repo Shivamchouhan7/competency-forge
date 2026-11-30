@@ -23,7 +23,8 @@
     "test:accounts": "node scripts/testAccounts.js",
     "test:profile": "node scripts/testProfile.js",
     "create:admin": "node scripts/createAdmin.js",
-    "test:create-admin": "node scripts/testCreateAdmin.js"
+    "test:create-admin": "node scripts/testCreateAdmin.js",
+    "test:material-generation": "node scripts/testMaterialGeneration.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

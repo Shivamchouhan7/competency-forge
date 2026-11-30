@@ -6,6 +6,8 @@ const { randomUUID } = require('crypto');
 const bcrypt = require('bcryptjs');
 const mongoose = require('mongoose');
 const connectDB = require('../src/config/db');
+const Attempt = require('../src/models/Attempt');
+const Mastery = require('../src/models/Mastery');
 const Question = require('../src/models/Question');
 const User = require('../src/models/User');
 
@@ -49,6 +51,7 @@ async function login(email) {
 async function main() {
   let connected = false;
   let testAdminId = null;
+  let testLearnerId = null;
 
   try {
     await connectDB();
@@ -179,12 +182,114 @@ async function main() {
       check('second admin sees 0 learners', false);
       check('second admin cohort has 0 learners attempted for every topic', false);
     }
+
+    let deletionLearnerCreated = false;
+    if (adminToken) {
+      const email = `delete-learner-test-${randomUUID()}@demo.com`;
+      const learnerCreation = await requestJson('/admin/users', 'POST', {
+        name: 'Temporary Deletion Test Learner',
+        email,
+        jobRole: 'default'
+      }, adminToken);
+      testLearnerId = learnerCreation.data?.id || null;
+      deletionLearnerCreated = learnerCreation.response.status === 201 && Boolean(testLearnerId);
+      check('admin creates a temporary learner for deletion tests', deletionLearnerCreated);
+    } else {
+      check('admin creates a temporary learner for deletion tests', false);
+    }
+
+    let deletionRecordsCreated = false;
+    if (deletionLearnerCreated) {
+      const question = await Question.findOne({ status: 'approved' })
+        .select('_id topicId correctIndex')
+        .lean();
+      if (question) {
+        await Promise.all([
+          Attempt.create({
+            userId: testLearnerId,
+            questionId: question._id,
+            topicId: question.topicId,
+            testId: `diagnostic-${randomUUID()}`,
+            phase: 'diagnostic',
+            chosenIndex: question.correctIndex,
+            correct: true,
+            timeMs: 1200
+          }),
+          Mastery.create({
+            userId: testLearnerId,
+            topicId: question.topicId,
+            score: 1,
+            attempts: 1
+          })
+        ]);
+        deletionRecordsCreated = true;
+      }
+    }
+    check('temporary learner has attempt and mastery records to cascade-delete', deletionRecordsCreated);
+
+    if (learnerToken && testLearnerId) {
+      const learnerDelete = await requestJson(
+        `/admin/users/${testLearnerId}`,
+        'DELETE',
+        null,
+        learnerToken
+      );
+      check('learner receives HTTP 403 when deleting a learner', learnerDelete.response.status === 403);
+    } else {
+      check('learner receives HTTP 403 when deleting a learner', false);
+    }
+
+    if (secondAdminToken && testLearnerId) {
+      const otherAdminDelete = await requestJson(
+        `/admin/users/${testLearnerId}`,
+        'DELETE',
+        null,
+        secondAdminToken
+      );
+      check(
+        'another admin cannot delete a learner outside their cohort',
+        otherAdminDelete.response.status === 404 &&
+          Boolean(await User.exists({ _id: testLearnerId }))
+      );
+    } else {
+      check('another admin cannot delete a learner outside their cohort', false);
+    }
+
+    if (adminToken && testLearnerId) {
+      const deletion = await requestJson(
+        `/admin/users/${testLearnerId}`,
+        'DELETE',
+        null,
+        adminToken
+      );
+      const [learnerExists, remainingAttempts, remainingMastery] = await Promise.all([
+        User.exists({ _id: testLearnerId }),
+        Attempt.countDocuments({ userId: testLearnerId }),
+        Mastery.countDocuments({ userId: testLearnerId })
+      ]);
+      check(
+        'admin deletes their learner and all attempt/mastery records',
+        deletion.response.ok &&
+          deletion.data?.deleted === true &&
+          !learnerExists &&
+          remainingAttempts === 0 &&
+          remainingMastery === 0
+      );
+    } else {
+      check('admin deletes their learner and all attempt/mastery records', false);
+    }
   } catch (error) {
     console.error(`FAIL: Admin API test could not complete: ${error.message}`);
     failures += 1;
   } finally {
     if (connected) {
       try {
+        if (testLearnerId) {
+          await Attempt.deleteMany({ userId: testLearnerId });
+          await Mastery.deleteMany({ userId: testLearnerId });
+          await User.deleteOne({ _id: testLearnerId });
+          check('temporary deletion-test learner cleanup is complete', !(await User.exists({ _id: testLearnerId })));
+        }
         if (testAdminId) {
           const deletion = await User.deleteOne({ _id: testAdminId });
           check('temporary test admin is deleted', deletion.deletedCount === 1);
