@@ -21,7 +21,9 @@
     "test:admin": "node scripts/testAdmin.js",
     "test:upload": "node scripts/testUpload.js",
     "test:accounts": "node scripts/testAccounts.js",
-    "test:profile": "node scripts/testProfile.js"
+    "test:profile": "node scripts/testProfile.js",
+    "create:admin": "node scripts/createAdmin.js",
+    "test:create-admin": "node scripts/testCreateAdmin.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
