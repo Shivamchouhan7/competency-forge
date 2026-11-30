@@ -7,6 +7,7 @@ import AdminLearners from './pages/AdminLearners';
 import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
 import NotFound from './pages/NotFound';
+import Profile from './pages/Profile';
 import Progress from './pages/Progress';
 import Recommendations from './pages/Recommendations';
 import Results from './pages/Results';
@@ -35,6 +36,7 @@ export default function App() {
           <Route path="admin/review" element={<ProtectedRoute role="admin"><ReviewQueue /></ProtectedRoute>} />
           <Route path="admin/dashboard" element={<ProtectedRoute role="admin"><AdminDashboard /></ProtectedRoute>} />
           <Route path="admin/learners" element={<ProtectedRoute role="admin"><AdminLearners /></ProtectedRoute>} />
+          <Route path="profile" element={<Profile />} />
         </Route>
         <Route path="*" element={<NotFound />} />
       </Route>

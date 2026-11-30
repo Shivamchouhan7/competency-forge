@@ -20,7 +20,8 @@
     "seed:attempts": "node src/seed/seedAttempts.js",
     "test:admin": "node scripts/testAdmin.js",
     "test:upload": "node scripts/testUpload.js",
-    "test:accounts": "node scripts/testAccounts.js"
+    "test:accounts": "node scripts/testAccounts.js",
+    "test:profile": "node scripts/testProfile.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
