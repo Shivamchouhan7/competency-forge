@@ -25,6 +25,18 @@ function scoreTopics(chunk) {
 }
 
 async function assignTopic(chunk, topics) {
+  const chapterName = typeof chunk.chapter === 'string' ? chunk.chapter.trim().toLowerCase() : '';
+  const chapterTopicName = TOPIC_NAMES.find((name) => name.toLowerCase() === chapterName);
+  if (chapterTopicName) {
+    const chapterTopic = topics.find(
+      (item) => item.name.toLowerCase() === chapterTopicName.toLowerCase()
+    );
+    return {
+      topicId: chapterTopic ? chapterTopic._id : null,
+      status: chapterTopic ? 'assigned' : 'unassigned'
+    };
+  }
+
   const scores = scoreTopics(chunk);
   const best = scores[0];
   const secondBest = scores[1];

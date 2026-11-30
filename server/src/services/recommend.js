@@ -58,7 +58,9 @@ async function getRecommendations(userId) {
   return Promise.all(
     ordered.map(async (topic, index) => {
       const [chunks, links] = await Promise.all([
-        Chunk.find({ topicId: topic.topicId }).sort({ _id: 1 }).lean(),
+        Chunk.find({ topicId: topic.topicId, status: { $ne: 'unassigned' } })
+          .sort({ _id: 1 })
+          .lean(),
         Module.find({ topicId: topic.topicId, type: 'link' }).sort({ _id: 1 }).lean()
       ]);
       const modules = [

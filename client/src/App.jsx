@@ -3,6 +3,7 @@ import { useAuth } from './AuthContext';
 import AppShell from './components/AppShell';
 import ProtectedRoute from './components/ProtectedRoute';
 import AdminDashboard from './pages/AdminDashboard';
+import AdminLearners from './pages/AdminLearners';
 import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
 import NotFound from './pages/NotFound';
@@ -33,6 +34,7 @@ export default function App() {
           <Route path="admin/upload" element={<ProtectedRoute role="admin"><Upload /></ProtectedRoute>} />
           <Route path="admin/review" element={<ProtectedRoute role="admin"><ReviewQueue /></ProtectedRoute>} />
           <Route path="admin/dashboard" element={<ProtectedRoute role="admin"><AdminDashboard /></ProtectedRoute>} />
+          <Route path="admin/learners" element={<ProtectedRoute role="admin"><AdminLearners /></ProtectedRoute>} />
         </Route>
         <Route path="*" element={<NotFound />} />
       </Route>

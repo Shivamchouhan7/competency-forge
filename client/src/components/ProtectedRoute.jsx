@@ -7,6 +7,7 @@ export default function ProtectedRoute({ role, children }) {
 
   if (loading) return <LoadingState label="Restoring your session…" />;
   if (!user) return <Navigate to="/login" replace />;
+  if (user.mustChangePassword) return <Navigate to="/login" replace />;
   if (role && user.role !== role) {
     return <Navigate to={user.role === 'admin' ? '/admin/upload' : '/dashboard'} replace />;
   }

@@ -7,7 +7,8 @@ const userSchema = new mongoose.Schema(
     passwordHash: String,
     role: { type: String, enum: ['learner', 'admin'] },
     jobRole: { type: String, default: 'default' },
-    coordinatorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
+    coordinatorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    mustChangePassword: { type: Boolean, default: false }
   },
   { timestamps: true }
 );

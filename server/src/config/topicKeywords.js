@@ -1,39 +1,34 @@
 const TOPIC_KEYWORDS = {
   'Data Collection': [
     'data collection', 'survey', 'questionnaire', 'interview', 'enumerator',
-    'respondent', 'census', 'measurement', 'fieldwork',
-    'primary data', 'secondary data', 'qualitative data', 'quantitative data',
-    'response rate', 'non-sampling error',
-    'coverage error', 'measurement error', 'total survey error', 'non-response error',
-    'non-response bias', 'processing error', 'quality control',
-    'sampling error'
+    'respondent', 'census', 'measurement', 'fieldwork', 'primary data',
+    'secondary data', 'response rate', 'coverage error', 'non-response',
+    'non-response bias'
   ],
   Sampling: [
-    'sampling', 'sampling frame', 'stratified', 'cluster', 'systematic',
-    'random selection', 'sample size', 'sampling error', 'probability sampling',
-    'selection bias', 'sampling unit', 'multistage',
-    'sampling design', 'sampling method', 'finite population correction',
-    'required sample', 'sample size calculation'
+    'sample', 'sampling', 'frame', 'population', 'stratified', 'cluster',
+    'systematic', 'simple random sampling', 'sample size', 'sampling error',
+    'probability sampling', 'selection bias', 'sampling unit', 'multistage',
+    'sampling design'
   ],
   'Descriptive Statistics': [
     'descriptive statistics', 'central tendency', 'arithmetic mean', 'median',
-    'mode', 'dispersion', 'frequency', 'percentile', 'quartile', 'range',
-    'tabulation', 'graph', 'histogram', 'skewness', 'kurtosis',
-    'interquartile range', 'coefficient of variation'
+    'mode', 'variance', 'standard deviation', 'dispersion', 'frequency distribution',
+    'percentile', 'quartile', 'interquartile range', 'range', 'histogram',
+    'skewness'
   ],
   Probability: [
-    'probability', 'event', 'outcome', 'random variable', 'conditional',
-    'independent events', 'mutually exclusive', 'bayes', 'complement',
-    'permutation', 'combination', 'expected value', 'likelihood', 'odds',
-    'probability distribution', 'probability mass function', 'density curve',
-    'random experiment', 'discrete random variable', 'continuous random variable',
-    'probability density'
+    'probability', 'conditional probability', 'independent events',
+    'mutually exclusive', 'bayes theorem', 'random variable',
+    'probability distribution', 'probability mass function',
+    'probability density', 'random experiment', 'expected value',
+    'complement', 'permutation', 'combination', 'odds'
   ],
   Estimation: [
     'estimation', 'estimate', 'estimator', 'confidence interval', 'standard error',
-    'point estimate', 'interval estimate', 'bias', 'unbiased',
-    'precision', 'sampling distribution', 'degrees of freedom',
-    'estimation error'
+    'point estimate', 'interval estimate', 'unbiased', 'precision',
+    'sampling distribution', 'degrees of freedom', 'margin of error',
+    'confidence level', 'estimation error', 'standard deviation of the estimator'
   ]
 };
 

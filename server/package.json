@@ -19,7 +19,8 @@
     "test:questions": "node scripts/testQuestionsApi.js",
     "seed:attempts": "node src/seed/seedAttempts.js",
     "test:admin": "node scripts/testAdmin.js",
-    "test:upload": "node scripts/testUpload.js"
+    "test:upload": "node scripts/testUpload.js",
+    "test:accounts": "node scripts/testAccounts.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

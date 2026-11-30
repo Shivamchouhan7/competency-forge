@@ -38,7 +38,10 @@ async function seedQuestions() {
       const topicId = topic._id.toString();
       let chunks = chunksByTopic.get(topicId);
       if (!chunks) {
-        chunks = await Chunk.find({ topicId: topic._id }).sort({ _id: 1 }).lean();
+        chunks = await Chunk.find({
+          topicId: topic._id,
+          status: { $ne: 'unassigned' }
+        }).sort({ _id: 1 }).lean();
         chunksByTopic.set(topicId, chunks);
       }
 

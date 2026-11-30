@@ -36,8 +36,15 @@ export function AuthProvider({ children }) {
     setUser(null);
   }
 
+  function updateUser(updates) {
+    if (!user) return;
+    const updatedUser = { ...user, ...updates };
+    localStorage.setItem(USER_KEY, JSON.stringify(updatedUser));
+    setUser(updatedUser);
+  }
+
   const value = useMemo(
-    () => ({ user, loading: false, login, logout }),
+    () => ({ user, loading: false, login, logout, updateUser }),
     [user]
   );
 

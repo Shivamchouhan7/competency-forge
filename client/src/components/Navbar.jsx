@@ -12,7 +12,8 @@ const learnerLinks = [
 const adminLinks = [
   ['/admin/upload', 'Upload'],
   ['/admin/review', 'Review Queue'],
-  ['/admin/dashboard', 'Admin Dashboard']
+  ['/admin/dashboard', 'Admin Dashboard'],
+  ['/admin/learners', 'Learners']
 ];
 
 export default function Navbar() {

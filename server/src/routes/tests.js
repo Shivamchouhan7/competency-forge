@@ -3,6 +3,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const { verifyToken, requireRole } = require('../middleware/auth');
 const Attempt = require('../models/Attempt');
+const Chunk = require('../models/Chunk');
 const Mastery = require('../models/Mastery');
 const Question = require('../models/Question');
 const Topic = require('../models/Topic');
@@ -106,6 +107,19 @@ function testPhase(testId) {
   return testId.startsWith('retest-') ? 'retest' : 'diagnostic';
 }
 
+async function getApprovedQuestions(topicId) {
+  const chunks = await Chunk.find({ topicId, status: { $ne: 'unassigned' } })
+    .select('_id')
+    .lean();
+  return Question.find({
+    topicId,
+    status: 'approved',
+    chunkId: { $in: chunks.map((chunk) => chunk._id) }
+  })
+    .select(QUESTION_FIELDS)
+    .lean();
+}
+
 async function buildRetest(userId, gaps) {
   const weakTopics = gaps.filter((topic) => topic.gap > 0.05);
   if (weakTopics.length === 0) {
@@ -126,9 +140,7 @@ async function buildRetest(userId, gaps) {
   const gapById = new Map(gaps.map((topic) => [topic.topicId, topic]));
 
   for (const topic of topics) {
-    const approved = await Question.find({ topicId: topic._id, status: 'approved' })
-      .select(QUESTION_FIELDS)
-      .lean();
+    const approved = await getApprovedQuestions(topic._id);
     pools.set(topic._id.toString(), {
       all: approved,
       available: approved.filter((question) => !recentQuestionIds.has(question._id.toString()))
@@ -223,9 +235,7 @@ router.post('/start', ...learnerOnly, async (req, res) => {
 
     const questions = [];
     for (const topic of topics) {
-      const approved = await Question.find({ topicId: topic._id, status: 'approved' })
-        .select(QUESTION_FIELDS)
-        .lean();
+      const approved = await getApprovedQuestions(topic._id);
 
       if (approved.length < 2) {
         return res.status(400).json({

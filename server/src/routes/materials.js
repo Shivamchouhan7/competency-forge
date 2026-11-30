@@ -5,7 +5,7 @@
 const express = require('express');
 const multer = require('multer');
 const { verifyToken, requireRole } = require('../middleware/auth');
-const { extractText } = require('../services/pdfService');
+const { extractText, NO_USABLE_TEXT_ERROR } = require('../services/pdfService');
 const { chunkText } = require('../services/chunker');
 const { assignTopic } = require('../services/topicAssigner');
 const Material = require('../models/Material');
@@ -111,7 +111,7 @@ router.post(
       // Chunk the text
       const chunks = chunkText(text);
       if (chunks.length === 0) {
-        throw new Error('PDF contains no usable text.');
+        throw new Error(NO_USABLE_TEXT_ERROR);
       }
 
       // Load all topics from DB for matching
@@ -167,8 +167,7 @@ router.post(
         }
       }
       console.error('Material upload error:', err);
-      const clientError = ['PDF has no text layer', 'PDF contains no usable text.'];
-      return res.status(clientError.includes(err.message) ? 400 : 500)
+      return res.status(err.message === NO_USABLE_TEXT_ERROR ? 400 : 500)
         .json({ error: err.message || 'Material upload failed' });
     }
   }

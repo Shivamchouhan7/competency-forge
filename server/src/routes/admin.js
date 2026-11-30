@@ -1,4 +1,7 @@
 const express = require('express');
+const crypto = require('crypto');
+const mongoose = require('mongoose');
+const bcrypt = require('bcryptjs');
 const { verifyToken, requireRole } = require('../middleware/auth');
 const Attempt = require('../models/Attempt');
 const Mastery = require('../models/Mastery');
@@ -8,10 +11,85 @@ const User = require('../models/User');
 const { getTarget } = require('../config/targets');
 
 const router = express.Router();
+const JOB_ROLES = ['field-officer', 'analyst', 'default'];
+const TEMP_PASSWORD_CHARACTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+
+function generateTemporaryPassword() {
+  let password = '';
+  while (password.length < 12) {
+    for (const byte of crypto.randomBytes(16)) {
+      if (byte >= 248) continue;
+      password += TEMP_PASSWORD_CHARACTERS[byte % TEMP_PASSWORD_CHARACTERS.length];
+      if (password.length === 12) break;
+    }
+  }
+  return password;
+}
 
 // GET /api/admin/ping: Admin-only ping endpoint for testing role protection
 router.get('/ping', verifyToken, requireRole('admin'), (req, res) => {
   res.json({ ok: true });
+});
+
+router.post('/users', verifyToken, requireRole('admin'), async (req, res) => {
+  const body = req.body;
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return res.status(400).json({ error: 'Request body must be an object' });
+  }
+
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const jobRole = body.jobRole;
+  if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: 'A non-empty name and valid email are required' });
+  }
+  if (!JOB_ROLES.includes(jobRole)) {
+    return res.status(400).json({ error: `jobRole must be one of: ${JOB_ROLES.join(', ')}` });
+  }
+
+  let coordinatorId = req.user.id;
+  if (body.coordinatorId !== undefined && body.coordinatorId !== null) {
+    if (typeof body.coordinatorId !== 'string' || !mongoose.isValidObjectId(body.coordinatorId)) {
+      return res.status(400).json({ error: 'coordinatorId must be a valid admin id' });
+    }
+    coordinatorId = body.coordinatorId;
+  }
+
+  try {
+    const coordinator = await User.findById(coordinatorId).select('_id role').lean();
+    if (!coordinator || coordinator.role !== 'admin') {
+      return res.status(400).json({ error: 'coordinatorId must identify an admin' });
+    }
+    if (await User.exists({ email })) {
+      return res.status(409).json({ error: 'A user with this email already exists' });
+    }
+
+    const temporaryPassword = generateTemporaryPassword();
+    const passwordHash = await bcrypt.hash(temporaryPassword, 10);
+    const learner = await User.create({
+      name,
+      email,
+      jobRole,
+      role: 'learner',
+      coordinatorId: coordinator._id,
+      passwordHash,
+      mustChangePassword: true
+    });
+
+    return res.status(201).json({
+      id: learner._id.toString(),
+      name: learner.name,
+      email: learner.email,
+      jobRole: learner.jobRole,
+      temporaryPassword
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ error: 'A user with this email already exists' });
+    }
+    console.error('Admin learner creation failed:', error.message);
+    return res.status(500).json({ error: 'Failed to create learner account' });
+  }
 });
 
 router.get('/cohort', verifyToken, requireRole('admin'), async (req, res) => {

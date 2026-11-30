@@ -18,7 +18,10 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const incorrectCurrentPassword =
+      error.config?.url?.endsWith('/auth/change-password') &&
+      error.response?.data?.error === 'Current password is incorrect';
+    if (error.response?.status === 401 && !incorrectCurrentPassword) {
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(USER_KEY);
       if (!error.config?.url?.endsWith('/auth/login') && window.location.pathname !== '/login') {

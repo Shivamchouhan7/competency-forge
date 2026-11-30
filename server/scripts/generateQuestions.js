@@ -72,7 +72,10 @@ async function getCandidateChunks(limit) {
   const buckets = [];
 
   for (const topic of topics) {
-    const chunks = await Chunk.find({ topicId: topic._id }).sort({ _id: 1 }).lean();
+    const chunks = await Chunk.find({
+      topicId: topic._id,
+      status: { $ne: 'unassigned' }
+    }).sort({ _id: 1 }).lean();
     const candidates = chunks.filter((chunk) => !skippedChunkIds.has(chunk._id.toString()));
     if (candidates.length) buckets.push({ chunks: candidates, index: 0 });
   }
