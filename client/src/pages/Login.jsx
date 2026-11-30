@@ -12,11 +12,6 @@ export default function Login() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const fillDemo = (demoEmail) => {
-    setEmail(demoEmail);
-    setPassword('demo123');
-    setError('');
-  };
 
   if (loading) {
     return <LoadingState label="Checking your session…" />;
@@ -194,22 +189,6 @@ export default function Login() {
                 </button>
               </form>
 
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={() => fillDemo('learner2@demo.com')}
-                  className="rounded-xl border border-slate-200 px-3 py-3 text-xs font-bold text-slate-600 transition hover:border-brand hover:text-brand"
-                >
-                  Fill learner demo
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fillDemo('admin@demo.com')}
-                  className="rounded-xl border border-slate-200 px-3 py-3 text-xs font-bold text-slate-600 transition hover:border-brand hover:text-brand"
-                >
-                  Fill admin demo
-                </button>
-              </div>
             </>
           )}
 
