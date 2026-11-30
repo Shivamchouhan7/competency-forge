@@ -108,7 +108,7 @@ router.post(
           await Material.deleteOne({ _id: existing._id });
         } else {
           return res.status(409).json({
-            error: `A ready material with fileName "${fileName}" already exists. Use ?replace=true to replace it.`
+            error: `A ready material with fileName "${fileName}" already exists.`
           });
         }
       }
