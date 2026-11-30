@@ -21,7 +21,7 @@ router.post('/login', async (req, res) => {
 
   try {
     const user = await User.findOne({ email: normalizedEmail })
-      .select('_id name role jobRole passwordHash');
+      .select('_id name email role jobRole passwordHash');
 
     // Wrong credentials return 401
     if (!user || !(await bcrypt.compare(password, user.passwordHash || ''))) {
@@ -38,6 +38,7 @@ router.post('/login', async (req, res) => {
       user: {
         id,
         name: user.name,
+        email: user.email,
         role: user.role,
         jobRole: user.jobRole
       }

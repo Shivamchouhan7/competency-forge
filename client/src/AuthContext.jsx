@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import api from './api';
 
 const AuthContext = createContext(null);
@@ -22,23 +22,32 @@ export function AuthProvider({ children }) {
     }
   });
 
-  async function login(email, password) {
+  const login = useCallback(async (email, password) => {
     const { data } = await api.post('/auth/login', { email, password });
     localStorage.setItem(TOKEN_KEY, data.token);
     localStorage.setItem(USER_KEY, JSON.stringify(data.user));
     setUser(data.user);
     return data.user;
-  }
+  }, []);
 
-  function logout() {
+  const updateUser = useCallback((nextUser) => {
+    if (!nextUser || !localStorage.getItem(TOKEN_KEY)) return;
+    setUser((current) => {
+      const merged = { ...(current || {}), ...nextUser };
+      localStorage.setItem(USER_KEY, JSON.stringify(merged));
+      return merged;
+    });
+  }, []);
+
+  const logout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     setUser(null);
-  }
+  }, []);
 
   const value = useMemo(
-    () => ({ user, loading: false, login, logout }),
-    [user]
+    () => ({ user, loading: false, login, logout, updateUser }),
+    [user, login, logout, updateUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

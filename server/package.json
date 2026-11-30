@@ -19,7 +19,11 @@
     "test:questions": "node scripts/testQuestionsApi.js",
     "seed:attempts": "node src/seed/seedAttempts.js",
     "test:admin": "node scripts/testAdmin.js",
+<<<<<<< HEAD
     "test:upload": "node scripts/testUpload.js"
+=======
+    "test:profile": "node scripts/testProfile.js"
+>>>>>>> 86214be (Update Profile section)
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
