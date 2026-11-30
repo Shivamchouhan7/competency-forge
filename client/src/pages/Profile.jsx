@@ -35,15 +35,6 @@ const ROLE_META = {
   }
 };
 
-function formatJobRole(jobRole) {
-  if (!jobRole || jobRole === 'default') return 'Student';
-  return jobRole
-    .split(/[-_\s]+/)
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(' ');
-}
-
 function formatMemberDate(dateValue) {
   if (!dateValue) return '—';
   const parsed = new Date(dateValue);
@@ -445,7 +436,7 @@ export default function Profile() {
               </dt>
               <dd className="mt-1.5 text-sm font-bold text-ink">
                 {profile.role === 'learner'
-                  ? formatJobRole(profile.jobRole)
+                  ? 'Student'
                   : formatMemberDate(profile.createdAt)}
               </dd>
             </div>
