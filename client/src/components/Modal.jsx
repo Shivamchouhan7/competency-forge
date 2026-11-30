@@ -1,5 +1,7 @@
+import { createPortal } from 'react-dom';
+
 export default function Modal({ title, onClose, children }) {
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4" role="presentation" onMouseDown={onClose}>
       <section
         className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-7"
@@ -16,6 +18,7 @@ export default function Modal({ title, onClose, children }) {
         </div>
         {children}
       </section>
-    </div>
+    </div>,
+    document.body
   );
 }
