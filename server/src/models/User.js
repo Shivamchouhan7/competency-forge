@@ -6,7 +6,8 @@ const userSchema = new mongoose.Schema(
     email: { type: String, unique: true },
     passwordHash: String,
     role: { type: String, enum: ['learner', 'admin'] },
-    jobRole: { type: String, default: 'default' }
+    jobRole: { type: String, default: 'default' },
+    coordinatorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
   },
   { timestamps: true }
 );

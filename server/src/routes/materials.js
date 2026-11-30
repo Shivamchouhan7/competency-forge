@@ -7,19 +7,14 @@ const multer = require('multer');
 const { verifyToken, requireRole } = require('../middleware/auth');
 const { extractText } = require('../services/pdfService');
 const { chunkText } = require('../services/chunker');
-const { callLLMJson } = require('../config/llm');
+const { assignTopic } = require('../services/topicAssigner');
 const Material = require('../models/Material');
 const Chunk = require('../models/Chunk');
 const Topic = require('../models/Topic');
+const mongoose = require('mongoose');
 
 const router = express.Router();
-const TOPIC_NAMES = [
-  'Data Collection',
-  'Sampling',
-  'Descriptive Statistics',
-  'Probability',
-  'Estimation'
-];
+const TOPIC_NAMES = ['Data Collection', 'Sampling', 'Descriptive Statistics', 'Probability', 'Estimation'];
 
 // Configure multer: memory storage, 15 MB limit, PDF only
 const upload = multer({
@@ -34,41 +29,30 @@ const upload = multer({
   }
 });
 
-/**
- * Match a chunk's chapter to a topic name (case-insensitive).
- * Returns the matching Topic doc or null.
- */
-function findTopicByChapter(chapter, topics) {
-  if (!chapter) return null;
-  const lower = chapter.trim().toLowerCase();
-  return topics.find((topic) => topic.name.toLowerCase() === lower) || null;
-}
-
-async function findTopicForChunk(chunk, topics) {
-  if (chunk.chapter) {
-    const topic = findTopicByChapter(chunk.chapter, topics);
-    if (!topic) {
-      throw new Error(`No topic matches chapter "${chunk.chapter}".`);
-    }
-    return topic;
+router.get('/:id/chunks', verifyToken, requireRole('admin'), async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+    return res.status(400).json({ error: 'Invalid material id' });
   }
 
-  if (process.env.LLM_TAGGING_FALLBACK !== 'true') {
-    throw new Error('Chunk has no chapter; LLM_TAGGING_FALLBACK is not enabled.');
+  try {
+    const material = await Material.findById(req.params.id).select('_id').lean();
+    if (!material) return res.status(404).json({ error: 'Material not found' });
+
+    const chunks = await Chunk.find({ materialId: material._id })
+      .populate('topicId', 'name')
+      .lean();
+    return res.json(chunks.map((chunk) => ({
+      id: chunk._id.toString(),
+      heading: chunk.heading,
+      wordCount: chunk.wordCount,
+      topicName: chunk.topicId ? chunk.topicId.name : null,
+      status: chunk.status || (chunk.topicId ? 'assigned' : 'unassigned')
+    })));
+  } catch (error) {
+    console.error('Listing material chunks failed:', error);
+    return res.status(500).json({ error: 'Internal server error' });
   }
-
-  const result = await callLLMJson(
-    'You classify study text. Reply with JSON only, no markdown, no extra text.',
-    `Topics: ${JSON.stringify(TOPIC_NAMES)}\nText: ${chunk.text}\nReturn: {"topic":"<one topic from the list>","heading":"<5 word title>"}`
-  );
-  const topic = findTopicByChapter(result.topic, topics);
-
-  if (!topic) {
-    throw new Error(`LLM returned an unknown topic: "${result.topic}".`);
-  }
-
-  return topic;
-}
+});
 
 // POST /api/materials
 // Upload a PDF, extract, chunk, assign topics, save chunks.
@@ -127,7 +111,7 @@ router.post(
       // Chunk the text
       const chunks = chunkText(text);
       if (chunks.length === 0) {
-        throw new Error('PDF contains no chapter sections with headings.');
+        throw new Error('PDF contains no usable text.');
       }
 
       // Load all topics from DB for matching
@@ -138,22 +122,25 @@ router.post(
       const chunksPerTopic = {}; // { topicName: count }
 
       for (const chunk of chunks) {
-        const topic = await findTopicForChunk(chunk, topics);
+        const assignment = await assignTopic(chunk, topics);
 
         chunkDocs.push({
           materialId: material._id,
-          topicId: topic._id,
+          topicId: assignment.topicId,
+          status: assignment.status,
           heading: chunk.heading,
           text: chunk.text,
           wordCount: chunk.wordCount
         });
 
-        // Count chunks per topic name
-        chunksPerTopic[topic.name] = (chunksPerTopic[topic.name] || 0) + 1;
+        if (assignment.topicId) {
+          const topic = topics.find((item) => item._id.equals(assignment.topicId));
+          chunksPerTopic[topic.name] = (chunksPerTopic[topic.name] || 0) + 1;
+        }
       }
 
       // Insert all chunks
-      await Chunk.insertMany(chunkDocs);
+      const savedChunks = await Chunk.insertMany(chunkDocs);
 
       // Update Material to 'ready' with chunkCount
       material.status = 'ready';
@@ -164,7 +151,10 @@ router.post(
       return res.json({
         materialId: material._id,
         chunkCount: chunkDocs.length,
-        chunksPerTopic
+        chunksPerTopic,
+        unassigned: savedChunks
+          .filter((chunk) => chunk.status === 'unassigned')
+          .map((chunk) => ({ chunkId: chunk._id, heading: chunk.heading }))
       });
     } catch (err) {
       // On any failure, set Material status to 'failed' if it was created
@@ -177,7 +167,9 @@ router.post(
         }
       }
       console.error('Material upload error:', err);
-      return res.status(500).json({ error: err.message || 'Material upload failed' });
+      const clientError = ['PDF has no text layer', 'PDF contains no usable text.'];
+      return res.status(clientError.includes(err.message) ? 400 : 500)
+        .json({ error: err.message || 'Material upload failed' });
     }
   }
 );

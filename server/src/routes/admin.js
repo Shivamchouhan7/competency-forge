@@ -18,7 +18,7 @@ router.get('/cohort', verifyToken, requireRole('admin'), async (req, res) => {
   try {
     const [topics, learners] = await Promise.all([
       Topic.find().sort({ order: 1, _id: 1 }).lean(),
-      User.find({ role: 'learner' }).select('_id jobRole').lean()
+      User.find({ role: 'learner', coordinatorId: req.user.id }).select('_id jobRole').lean()
     ]);
     const learnerIds = learners.map((learner) => learner._id);
     const topicIds = topics.map((topic) => topic._id);
@@ -68,6 +68,47 @@ router.get('/cohort', verifyToken, requireRole('admin'), async (req, res) => {
   } catch (error) {
     console.error('Cohort analytics failed:', error);
     return res.status(500).json({ error: 'Failed to load cohort analytics' });
+  }
+});
+
+router.get('/learners', verifyToken, requireRole('admin'), async (req, res) => {
+  try {
+    const [topics, learners] = await Promise.all([
+      Topic.find().select('name').sort({ order: 1, _id: 1 }).lean(),
+      User.find({ role: 'learner', coordinatorId: req.user.id })
+        .select('_id name jobRole')
+        .sort({ name: 1, _id: 1 })
+        .lean()
+    ]);
+    const learnerIds = learners.map((learner) => learner._id);
+    const topicIds = topics.map((topic) => topic._id);
+    const masteryRecords = learnerIds.length && topicIds.length
+      ? await Mastery.find({
+        userId: { $in: learnerIds },
+        topicId: { $in: topicIds }
+      }).select('userId topicId score').lean()
+      : [];
+    const masteryByLearnerAndTopic = new Map(
+      masteryRecords.map((record) => [
+        `${record.userId.toString()}:${record.topicId.toString()}`,
+        record.score
+      ])
+    );
+
+    return res.json(learners.map((learner) => ({
+      id: learner._id.toString(),
+      name: learner.name,
+      jobRole: learner.jobRole,
+      masterySummary: topics.map((topic) => ({
+        topicName: topic.name,
+        mastery: masteryByLearnerAndTopic.get(
+          `${learner._id.toString()}:${topic._id.toString()}`
+        ) ?? 0
+      }))
+    })));
+  } catch (error) {
+    console.error('Admin learner list failed:', error);
+    return res.status(500).json({ error: 'Failed to load learners' });
   }
 });
 

@@ -19,16 +19,47 @@ async function seedUsers() {
   try {
     await connectDB();
 
-    // Hash the password 'demo123' with bcryptjs
-    const passwordHash = await bcrypt.hash('demo123', 10);
+    const adminSeed = users.find((user) => user.role === 'admin');
+    let admin = await User.findOne({ email: adminSeed.email });
+    const existingLearners = await Promise.all(
+      users
+        .filter((user) => user.role === 'learner')
+        .map((user) => User.findOne({ email: user.email }))
+    );
+    const needsPasswordHash = !admin || existingLearners.some((learner) => !learner || !learner.passwordHash);
+    const passwordHash = needsPasswordHash ? await bcrypt.hash('demo123', 10) : null;
 
-    // Upsert each user by email to ensure idempotency
-    for (const user of users) {
-      await User.updateOne(
-        { email: user.email },
-        { $set: { ...user, passwordHash } },
-        { upsert: true, runValidators: true }
-      );
+    if (!admin) {
+      admin = await User.create({ ...adminSeed, passwordHash });
+    } else if (admin.role !== 'admin') {
+      throw new Error(`${adminSeed.email} does not have the admin role`);
+    }
+
+    if (admin.coordinatorId) {
+      admin.coordinatorId = undefined;
+      await admin.save();
+    }
+
+    const learnerSeeds = users.filter((user) => user.role === 'learner');
+    for (let index = 0; index < learnerSeeds.length; index += 1) {
+      const learnerSeed = learnerSeeds[index];
+      let learner = existingLearners[index];
+
+      if (!learner) {
+        learner = await User.create({
+          ...learnerSeed,
+          passwordHash,
+          coordinatorId: admin._id
+        });
+      } else {
+        if (learner.role !== 'learner') {
+          throw new Error(`${learnerSeed.email} does not have the learner role`);
+        }
+        if (!learner.coordinatorId || !learner.coordinatorId.equals(admin._id)) {
+          learner.coordinatorId = admin._id;
+          await learner.save();
+        }
+      }
     }
 
     console.log(`Seeded ${users.length} users successfully.`);

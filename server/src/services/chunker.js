@@ -1,127 +1,181 @@
-const CHAPTER_RE = /^Chapter\s+\d+:\s*(.+)$/i;
-
 function wordCount(text) {
-  return text.split(/\s+/).filter(Boolean).length;
+  const words = text.trim().match(/\S+/g);
+  return words ? words.length : 0;
 }
 
 function isHeading(line) {
-  const trimmed = line.trim();
-  return trimmed.length > 0 && trimmed.length < 80 && !trimmed.endsWith('.');
+  const value = line.trim();
+  if (!value || value.length >= 80) return false;
+
+  if (/^chapter\s+\d+\s*:/i.test(value)) return false;
+
+  if (/^\d+(?:\.\d+)*$/.test(value) || /^[ivxlcdm]+\.?$/i.test(value)) {
+    return true;
+  }
+
+  if (/[.!?]$/.test(value)) return false;
+  if (/^(?:\d+(?:\.\d+)*|[ivxlcdm]+)\.?\s+.+$/i.test(value)) return true;
+  if (/[A-Z]/.test(value) && value === value.toUpperCase()) return true;
+
+  const words = value.split(/\s+/);
+  const minorWords = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to']);
+  return words.length >= 2 && words.every((word, index) => {
+    const cleanWord = word.replace(/^[("'“‘]+|[)"'”’,:;]+$/g, '');
+    if (index > 0 && minorWords.has(cleanWord.toLowerCase())) return true;
+    return /^[A-Z][A-Za-z0-9'’/-]*$/.test(cleanWord);
+  });
 }
 
-function splitAtSentence(text, targetWords) {
+function splitAtSentence(text, targetWords = 500) {
   const sentences = text.match(/[^.!?]+[.!?]+(?:["')\]]+)?(?=\s|$)|[^.!?]+$/g) || [text];
   const parts = [];
-  let current = [];
-  let currentCount = 0;
+  let current = '';
 
   for (const sentence of sentences) {
-    const sentenceWords = wordCount(sentence);
-    if (current.length > 0 && currentCount + sentenceWords > targetWords) {
-      parts.push(current.join(' '));
-      current = [];
-      currentCount = 0;
+    const candidate = current ? `${current} ${sentence.trim()}` : sentence.trim();
+    if (current && wordCount(candidate) > targetWords) {
+      parts.push(current.trim());
+      current = sentence.trim();
+    } else {
+      current = candidate;
     }
-
-    current.push(sentence.trim());
-    currentCount += sentenceWords;
   }
 
-  if (current.length > 0) {
-    parts.push(current.join(' '));
-  }
-
+  if (current.trim()) parts.push(current.trim());
   return parts;
 }
 
-function chunkText(text) {
-  const lines = text.split('\n');
-  let currentChapter = null;
-  let currentHeading = null;
-  let currentLines = [];
-  const rawChunks = [];
-
-  function saveCurrentChunk() {
-    const content = currentLines.join('\n').trim();
-    if (currentChapter && currentHeading && content) {
-      rawChunks.push({
-        chapter: currentChapter,
-        heading: currentHeading,
-        text: content
-      });
-    }
-    currentLines = [];
-  }
-
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (trimmed.length === 0) {
-      if (currentChapter && currentHeading) {
-        currentLines.push('');
-      }
-      continue;
-    }
-
-    const chapterMatch = trimmed.match(CHAPTER_RE);
-    if (chapterMatch) {
-      saveCurrentChunk();
-      currentChapter = chapterMatch[1].trim();
-      currentHeading = null;
-      continue;
-    }
-
-    if (!currentChapter) {
-      continue;
-    }
-
-    if (isHeading(trimmed)) {
-      saveCurrentChunk();
-      currentHeading = trimmed;
-      continue;
-    }
-
-    if (currentHeading) {
-      currentLines.push(trimmed);
-    }
-  }
-
-  saveCurrentChunk();
-
-  const splitChunks = [];
-  for (const chunk of rawChunks) {
-    const wc = wordCount(chunk.text);
-    if (wc > 650) {
-      const parts = splitAtSentence(chunk.text, 500);
-      for (let i = 0; i < parts.length; i++) {
-        splitChunks.push({
-          chapter: chunk.chapter,
-          heading: chunk.heading,
-          text: parts[i].trim(),
-          wordCount: wordCount(parts[i])
-        });
-      }
-    } else {
-      splitChunks.push({
-        chapter: chunk.chapter,
-        heading: chunk.heading,
-        text: chunk.text,
-        wordCount: wc
-      });
-    }
-  }
-
-  const merged = [];
-  for (const chunk of splitChunks) {
-    if (chunk.wordCount < 150 && merged.length > 0) {
-      const prev = merged[merged.length - 1];
-      prev.text += '\n' + chunk.text;
-      prev.wordCount = wordCount(prev.text);
-    } else {
-      merged.push({ ...chunk });
-    }
-  }
-
-  return merged;
+function makeChunk(section, text) {
+  return {
+    chapter: section.chapter,
+    heading: section.heading,
+    text: text.trim(),
+    wordCount: wordCount(text)
+  };
 }
 
-module.exports = { chunkText };
+function splitLongChunks(chunks) {
+  return chunks.flatMap((chunk) => {
+    if (chunk.wordCount <= 650) return [chunk];
+    return splitAtSentence(chunk.text).map((text) => makeChunk(chunk, text));
+  });
+}
+
+function mergeSmallChunks(chunks) {
+  const merged = [];
+  let leading = [];
+
+  for (const chunk of chunks) {
+    if (chunk.wordCount >= 150) {
+      if (leading.length) {
+        const first = leading[0];
+        merged.push(makeChunk(first, `${leading.map((part) => part.text).join('\n')}\n${chunk.text}`));
+        leading = [];
+      } else {
+        merged.push(chunk);
+      }
+      continue;
+    }
+
+    if (merged.length) {
+      const previous = merged.pop();
+      merged.push(makeChunk(previous, `${previous.text}\n${chunk.text}`));
+    } else {
+      leading.push(chunk);
+    }
+  }
+
+  if (leading.length && merged.length) {
+    const previous = merged.pop();
+    merged.push(makeChunk(previous, `${previous.text}\n${leading.map((part) => part.text).join('\n')}`));
+  }
+
+  return merged.filter((chunk) => chunk.wordCount > 0);
+}
+
+function normalizeChunks(chunks) {
+  let result = chunks;
+  for (let pass = 0; pass < 4; pass += 1) {
+    result = mergeSmallChunks(splitLongChunks(result));
+  }
+  return result.filter((chunk) => chunk.wordCount >= 150);
+}
+
+function chunkText(text) {
+  if (typeof text !== 'string') return [];
+
+  const lines = text.split(/\r?\n/);
+  const chapterPattern = /^chapter\s+(\d+)\s*:\s*(.*)$/i;
+  const hasChapterMarkers = lines.some((line) => chapterPattern.test(line.trim()));
+  const sections = [];
+  const chapterBodies = [];
+  let currentChapter = null;
+  let currentSection = null;
+
+  for (const line of lines) {
+    const value = line.trim();
+    const chapterMatch = value.match(chapterPattern);
+
+    if (chapterMatch) {
+      if (currentSection) sections.push(currentSection);
+      currentSection = null;
+      currentChapter = chapterMatch[2].trim();
+      chapterBodies.push({ chapter: currentChapter, lines: [] });
+      continue;
+    }
+
+    if (hasChapterMarkers && !currentChapter) {
+      continue;
+    }
+
+    if (isHeading(value)) {
+      if (currentSection) sections.push(currentSection);
+      currentSection = { chapter: currentChapter, heading: value, lines: [] };
+      continue;
+    }
+
+    if (currentSection) currentSection.lines.push(line);
+    if (currentChapter && chapterBodies.length) chapterBodies[chapterBodies.length - 1].lines.push(line);
+  }
+
+  if (currentSection) sections.push(currentSection);
+
+  const usableSections = sections
+    .map((section) => ({ ...section, text: section.lines.join('\n').trim() }))
+    .filter((section) => wordCount(section.text) > 0);
+
+  if (usableSections.length) {
+    const chunks = usableSections.flatMap((section) => {
+      const chunk = makeChunk(section, section.text);
+      return chunk.wordCount > 650
+        ? splitAtSentence(chunk.text).map((part) => makeChunk(section, part))
+        : [chunk];
+    });
+    return normalizeChunks(chunks);
+  }
+
+  if (!hasChapterMarkers) {
+    const allText = lines.join('\n').trim();
+    return normalizeChunks(splitAtSentence(allText).map((part, index) => makeChunk({
+      chapter: null,
+      heading: `Section ${index + 1}`
+    }, part)));
+  }
+
+  const fallbackSections = chapterBodies
+    .map((chapter, index) => ({
+      chapter: chapter.chapter,
+      heading: `Section ${index + 1}`,
+      text: chapter.lines.join('\n').trim()
+    }))
+    .filter((section) => wordCount(section.text) > 0);
+
+  return normalizeChunks(fallbackSections.flatMap((section) => {
+    const chunk = makeChunk(section, section.text);
+    return chunk.wordCount > 650
+      ? splitAtSentence(chunk.text).map((part) => makeChunk(section, part))
+      : [chunk];
+  }));
+}
+
+module.exports = { chunkText, isHeading, splitAtSentence };
