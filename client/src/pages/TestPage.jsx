@@ -19,7 +19,8 @@ export default function TestPage() {
   const [index, setIndex] = useState(0);
   const [chosenIndex, setChosenIndex] = useState(null);
   const [feedback, setFeedback] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [hasStarted, setHasStarted] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -28,6 +29,7 @@ export default function TestPage() {
   const questionStartedAt = useRef(null);
 
   const startTest = useCallback(async () => {
+    setHasStarted(true);
     setLoading(true);
     setError('');
     setStartFailure(null);
@@ -49,10 +51,6 @@ export default function TestPage() {
   }, [phase]);
 
   useEffect(() => {
-    startTest();
-  }, [startTest]);
-
-  useEffect(() => {
     if (!test?.questions?.[index]) return undefined;
     questionStartedAt.current = Date.now();
     setElapsedMs(0);
@@ -60,10 +58,15 @@ export default function TestPage() {
 
   useEffect(() => {
     if (!test?.questions?.[index] || submitting || feedback) return undefined;
-    const timer = window.setInterval(() => {
+    const updateElapsed = () => {
       setElapsedMs(Date.now() - questionStartedAt.current);
-    }, 250);
-    return () => window.clearInterval(timer);
+    };
+    const timer = window.setInterval(updateElapsed, 250);
+    document.addEventListener('visibilitychange', updateElapsed);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', updateElapsed);
+    };
   }, [test, index, submitting, feedback]);
 
   async function submitAnswer() {
@@ -126,6 +129,34 @@ export default function TestPage() {
       );
     }
     return <ErrorState message={startFailure.message} onRetry={startTest} />;
+  }
+  if (!hasStarted) {
+    const isRetest = phase === 'retest';
+    return (
+      <div className="page-enter mx-auto max-w-3xl">
+        <PageHeading
+          eyebrow={isRetest ? 'Adaptive retest' : 'Diagnostic assessment'}
+          title={isRetest ? 'Ready for a retest?' : 'Ready to start your test?'}
+          description={
+            isRetest
+              ? 'Review what you have learned with a test tailored to your progress.'
+              : 'This diagnostic helps identify your current strengths and learning priorities.'
+          }
+        />
+        <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-soft sm:p-9">
+          <p className="text-sm leading-7 text-slate-600">
+            You’ll answer a series of questions and see feedback after each answer. Your progress is saved as you go.
+          </p>
+          <button
+            type="button"
+            onClick={startTest}
+            className="mt-6 rounded-xl bg-brand px-6 py-3.5 text-sm font-extrabold text-white transition hover:bg-emerald-800"
+          >
+            {isRetest ? 'Start retest' : 'Start diagnostic test'}
+          </button>
+        </section>
+      </div>
+    );
   }
   if (!test?.questions?.length) {
     return <ErrorState message="No questions are available for this test." onRetry={startTest} />;
